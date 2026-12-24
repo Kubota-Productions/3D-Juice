@@ -497,7 +497,7 @@ func can_grab() -> bool:
 	if lockout_timer > 0.0 or player.movement_locked or player.is_ots_mode:
 		return false
 
-	if player.slide.is_active or player.dive.is_active \
+	if player.slide.is_active \
 			or player.slam.is_active or player.ledge.is_active():
 		return false
 

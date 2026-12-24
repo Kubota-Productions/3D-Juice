@@ -2,9 +2,10 @@ class_name PlayerSlide
 extends PlayerMovementModule
 
 @export_group("Slide")
+## Minimum speed a slide starts at. Entering below this gives you a small boost.
 @export var speed: float = 7.5
+## The slide finishes when its speed drops below this.
 @export var end_speed: float = 3.0
-@export var duration: float = 0.7
 @export var acceleration: float = 40.0
 @export var jump_speed: float = 10.0
 @export var jump_height: float = 1.2
@@ -20,8 +21,37 @@ extends PlayerMovementModule
 @export var air_grace: float = 0.3
 @export var from_steep_slopes: bool = true
 
+@export_group("Entry")
+## Planar speed needed to start a slide on the flat while holding Slide.
+@export var min_enter_speed: float = 4.0
+## On a slope you can start sliding at any speed, as long as you are heading
+## downhill. 1 = straight downhill only, 0 = any direction along the slope.
+@export_range(0.0, 1.0) var slope_entry_alignment: float = 0.3
+
+@export_group("Friction")
+## Seconds of near-frictionless sliding. The clock only runs while you are NOT
+## going downhill, so slopes keep the slide in its free phase.
+@export var free_time: float = 0.5
+## Speed decay per second during the free phase (exponential).
+@export var free_friction: float = 0.2
+## Speed decay per second after the free phase.
+@export var late_friction: float = 2.0
+
+@export_group("Re-slide Fatigue")
+## Seconds of "slide time" added each time a slide ends. Sliding again soon after
+## starts with the friction clock already running, so spamming Slide can't
+## keep your speed up.
+@export var reslide_penalty: float = 0.25
+## Seconds of slide time shed per second spent out of a slide.
+@export var heat_cooldown_rate: float = 0.5
+## The start boost (up to `speed`) only applies when the slide time is at or below this.
+@export var boost_heat_limit: float = 0.1
+## The slide-jump speed floor (`jump_speed`) only applies at or below this.
+@export var jump_floor_heat_limit: float = 0.6
+
 const JUMP_GRACE := 0.15
 const MIN_SPEED := 1.0
+const MIN_HEADING_SPEED := 0.5
 const STEEP_UPHILL_LIMIT := -0.2
 const STEEP_SLOPE_PUSH_THRESHOLD := 0.3
 const STEEP_SLOPE_CLEARANCE := 0.25
@@ -35,13 +65,20 @@ var timer: float = 0.0
 var direction: Vector3 = Vector3.ZERO
 var jump_grace_timer: float = 0.0
 var current_speed: float = 0.0
-var current_duration: float = 0.7
 var elapsed: float = 0.0
 var air_time: float = 0.0
 var last_downhill: float = 0.0
+## Slide time carried between slides (see Re-slide Fatigue).
+var heat: float = 0.0
+
+## True while Slide is held in the air (or just after landing), so the slide
+## starts the moment you touch down.
+var buffered := false
 
 var default_floor_max_angle: float = 0.785398
 var default_floor_snap_length: float = 0.1
+
+var _air_velocity: Vector3 = Vector3.ZERO
 
 
 func setup(target: Player) -> void:
@@ -50,25 +87,101 @@ func setup(target: Player) -> void:
 	default_floor_snap_length = player.floor_snap_length
 
 
+# --------------------------------------------------------------------------
+# Starting
+# --------------------------------------------------------------------------
+
+func _can_slide_now() -> bool:
+	return not (
+		player.movement_locked
+		or player.is_ots_mode
+		or player.slam.is_active
+		or player.hover.is_active
+		or player.ledge.is_active()
+		or player.pole.is_active
+		or player.wall.state != PlayerWallMovement.WallState.NONE
+	)
+
+
+## Works out whether a slide could start right now. Returns {} if not, or
+## {"direction": Vector3, "speed": float}.
+##
+## Slides start when you are moving fast enough, OR heading downhill on a slope
+## at any speed. If you drop onto a slope with no direction at all, you slide
+## straight downhill.
+func _evaluate_entry() -> Dictionary:
+	if not player.is_on_floor():
+		return {}
+
+	var up: Vector3 = player.up_direction
+	var entry_velocity: Vector3 = player.velocity.slide(up)
+
+	# Landing kills fall speed before this runs, so use what we had just before.
+	if buffered:
+		var air_planar: Vector3 = _air_velocity.slide(up)
+		if air_planar.length() > entry_velocity.length():
+			entry_velocity = air_planar
+
+	var entry_speed: float = entry_velocity.length()
+	var heading: Vector3 = entry_velocity
+	if entry_speed < MIN_HEADING_SPEED:
+		heading = player.get_input_direction()
+
+	var floor_normal: Vector3 = player.get_floor_normal()
+	var angle: float = acos(clampf(floor_normal.dot(up), -1.0, 1.0))
+	var downhill: Vector3 = floor_normal.slide(up)
+	var on_slope: bool = (
+		angle >= deg_to_rad(slope_min_angle_deg)
+		and downhill.length_squared() > 0.0001
+	)
+
+	if on_slope:
+		downhill = downhill.normalized()
+		if heading.length_squared() < 0.0001 and buffered:
+			heading = downhill
+
+	if heading.length_squared() < 0.0001:
+		return {}
+	heading = heading.normalized()
+
+	var fast_enough: bool = entry_speed >= min_enter_speed
+	var heading_downhill: bool = on_slope and heading.dot(downhill) >= slope_entry_alignment
+	if not fast_enough and not heading_downhill:
+		return {}
+
+	return {"direction": heading, "speed": entry_speed}
+
+
 func can_start() -> bool:
-	return player.is_on_floor() and player.is_running and player.get_planar_speed() > player.walk_speed
+	return not is_active and _can_slide_now() and not _evaluate_entry().is_empty()
 
 
 func start() -> void:
-	var heading: Vector3 = player.velocity.slide(player.up_direction)
-	if heading.length_squared() < 0.0001:
+	var entry: Dictionary = _evaluate_entry()
+	if entry.is_empty():
 		return
 
-	begin(heading.normalized())
+	begin(entry["direction"], entry["speed"], _boost_ready())
 
 
-func begin(new_direction: Vector3) -> void:
+func _boost_ready() -> bool:
+	return heat <= boost_heat_limit
+
+
+func begin(new_direction: Vector3, entry_speed: float = 0.0, allow_boost: bool = true) -> void:
+	# Sliding from a crouch (e.g. you started going downhill): the slide takes over.
+	if player.is_crouching:
+		player._end_crouch(false)
+
 	direction = new_direction
 	is_active = true
 	from_dive = false
-	timer = 0.0
-	current_speed = speed
-	current_duration = duration
+	buffered = false
+	timer = heat
+	var start_speed: float = entry_speed
+	if allow_boost:
+		start_speed = maxf(start_speed, speed)
+	current_speed = clampf(start_speed, 0.0, maxf(max_speed, entry_speed))
 	elapsed = 0.0
 	air_time = 0.0
 	last_downhill = 0.0
@@ -78,6 +191,8 @@ func begin(new_direction: Vector3) -> void:
 
 
 func end(allow_jump_grace: bool) -> void:
+	if is_active:
+		heat = timer + reslide_penalty
 	is_active = false
 	timer = 0.0
 	jump_grace_timer = JUMP_GRACE if allow_jump_grace else 0.0
@@ -85,11 +200,34 @@ func end(allow_jump_grace: bool) -> void:
 
 
 func cancel() -> void:
+	if is_active:
+		heat = timer
 	is_active = false
+	buffered = false
 	timer = 0.0
 	jump_grace_timer = 0.0
 	player.refresh_collision()
 
+
+func finish(allow_jump_grace: bool) -> void:
+	# Still holding crouch/slide when the slide runs out: settle into a crouch.
+	var stay_low: bool = (
+		player.is_on_floor()
+		and InputMap.has_action(Player.CROUCH_ACTION)
+		and player.crouch_slide_held()
+	)
+
+	if stay_low:
+		player.is_running = false
+		player.run_timer = 0.0
+		player.start_crouch()
+
+	end(allow_jump_grace)
+
+
+# --------------------------------------------------------------------------
+# Floor settings / steep slopes
+# --------------------------------------------------------------------------
 
 func apply_floor_settings() -> void:
 	if is_active:
@@ -98,6 +236,7 @@ func apply_floor_settings() -> void:
 	else:
 		player.floor_max_angle = default_floor_max_angle
 		player.floor_snap_length = default_floor_snap_length
+
 
 func is_climbing_steep_slope() -> bool:
 	if not player.is_on_floor():
@@ -114,6 +253,7 @@ func is_climbing_steep_slope() -> bool:
 
 	return direction.dot(downhill.normalized()) < STEEP_UPHILL_LIMIT
 
+
 func steer_in_crawlspace() -> void:
 	var input_direction: Vector3 = player.get_input_direction()
 	if input_direction.length_squared() < 0.0001:
@@ -122,19 +262,6 @@ func steer_in_crawlspace() -> void:
 	direction = input_direction
 	elapsed = 0.0
 
-func finish(allow_jump_grace: bool) -> void:
-	var stay_low: bool = (
-		player.is_on_floor()
-		and InputMap.has_action(Player.CROUCH_ACTION)
-		and player.crouch_slide_held()
-	)
-
-	if stay_low:
-		player.is_running = false
-		player.run_timer = 0.0
-		player.start_crouch()
-
-	end(allow_jump_grace)
 
 func get_slope_surface_normal(collision: KinematicCollision3D) -> Vector3:
 	var space: PhysicsDirectSpaceState3D = player.get_world_3d().direct_space_state
@@ -176,7 +303,7 @@ func try_steep_slope_slide() -> void:
 	if not from_steep_slopes:
 		return
 
-	if is_active or player.dive.is_active or player.movement_locked or player.is_ots_mode:
+	if is_active or player.movement_locked or player.is_ots_mode:
 		return
 
 	if player.wall.state != PlayerWallMovement.WallState.NONE:
@@ -228,69 +355,99 @@ func try_steep_slope_slide() -> void:
 		return
 
 
-func update(delta: float) -> void:
+# --------------------------------------------------------------------------
+# Per-frame update
+# --------------------------------------------------------------------------
 
+func update(delta: float) -> void:
 	jump_grace_timer = maxf(jump_grace_timer - delta, 0.0)
 
-	if is_active:
-		elapsed += delta
+	if not is_active:
+		heat = maxf(heat - heat_cooldown_rate * delta, 0.0)
 
-		if player.is_on_floor():
-			air_time = 0.0
-		else:
-			air_time += delta
+	var held: bool = player.crouch_slide_held()
+	var on_floor: bool = player.is_on_floor()
 
-		var lost_ground: bool = air_time > air_grace
-		var blocked: bool = (
-			(elapsed > 0.1 and player.get_planar_speed() < MIN_SPEED)
-			or is_climbing_steep_slope()
-		)
-		if player.movement_locked or lost_ground:
-			end(false)
+	if not on_floor:
+		_air_velocity = player.velocity
+
+	if not is_active:
+		# Slide held in the air: start sliding as soon as you touch down.
+		if not held:
+			buffered = false
+		elif not on_floor:
+			buffered = true
+
+		if held and on_floor and _can_slide_now():
+			var entry: Dictionary = _evaluate_entry()
+			if not entry.is_empty():
+				begin(entry["direction"], entry["speed"], _boost_ready())
+
+		if not is_active:
+			if on_floor:
+				buffered = false
 			return
 
-		if not player.is_on_floor():
-			player.coyote_timer = maxf(player.coyote_timer, delta)
+	elapsed += delta
 
-		if player.is_ots_mode or blocked:
-			if player.can_stand_up():
-				if blocked and not player.is_ots_mode:
-					finish(false)
-				else:
-					end(false)
-				return
+	if on_floor:
+		air_time = 0.0
+	else:
+		air_time += delta
 
-			if blocked:
-				steer_in_crawlspace()
-
-		var downhill: float = get_downhill_factor()
-
-		if player.is_on_floor():
-			last_downhill = downhill
-		else:
-			downhill = last_downhill
-
-		if downhill > 0.0:
-			current_speed = move_toward(
-				current_speed,
-				max_speed,
-				slope_acceleration * downhill * delta
-			)
-		else:
-			var remaining: float = maxf(current_duration - timer, 0.001)
-			current_speed = lerpf(
-				current_speed,
-				end_speed,
-				clampf(delta / remaining, 0.0, 1.0)
-			)
-			timer += delta
-
-			if timer >= current_duration and player.can_stand_up():
-				finish(true)
+	var lost_ground: bool = air_time > air_grace
+	if player.movement_locked or lost_ground:
+		end(false)
 		return
 
-	if player.crouch_slide_pressed() and can_start():
-		start()
+	if not on_floor:
+		player.coyote_timer = maxf(player.coyote_timer, delta)
+
+	var released: bool = not held
+	var too_slow: bool = current_speed < end_speed
+	var blocked: bool = (
+		(elapsed > 0.1 and player.get_planar_speed() < MIN_SPEED)
+		or is_climbing_steep_slope()
+	)
+
+	if player.is_ots_mode or blocked or released or too_slow:
+		if player.can_stand_up():
+			if player.is_ots_mode:
+				end(false)
+			elif blocked:
+				finish(false)
+			else:
+				finish(true)
+			return
+
+		# No room to stand: keep crawling instead of popping up.
+		if blocked:
+			steer_in_crawlspace()
+
+	var downhill: float = get_downhill_factor()
+
+	if on_floor:
+		last_downhill = downhill
+	else:
+		downhill = last_downhill
+
+	if downhill > 0.0:
+		# Gravity feeds the slide on the way down.
+		current_speed = minf(
+			current_speed + slope_acceleration * downhill * delta,
+			maxf(max_speed, current_speed)
+		)
+	else:
+		# The free-friction window only runs while you are not descending.
+		timer += delta
+
+	heat = timer
+
+	var friction: float = late_friction if timer >= free_time else free_friction
+	current_speed *= exp(-friction * (1.0 - downhill) * delta)
+
+	if not player.can_stand_up():
+		current_speed = maxf(current_speed, end_speed)
 
 
 func get_speed() -> float:
@@ -298,7 +455,8 @@ func get_speed() -> float:
 
 
 func get_jump_launch() -> Vector3:
-	return direction * maxf(jump_speed, current_speed)
+	var floor_speed: float = jump_speed if heat <= jump_floor_heat_limit else 0.0
+	return direction * maxf(floor_speed, current_speed)
 
 
 func get_target_motion() -> Dictionary:

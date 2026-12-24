@@ -161,7 +161,7 @@ func try_grab() -> bool:
 	if player.is_on_floor() or player.movement_locked or player.is_ots_mode:
 		return false
 
-	if player.slide.is_active or player.dive.is_active or player.slam.is_active:
+	if player.slide.is_active or player.slam.is_active:
 		return false
 
 	if player.wall.state == PlayerWallMovement.WallState.RUNNING:
@@ -235,6 +235,10 @@ func try_grab() -> bool:
 		return false
 
 	if not path_clear(space, new_hang_position, new_stand_position):
+		return false
+
+	# Mantling costs stamina; without it you can't grab.
+	if not player.try_spend_stamina(player.mantle_cost):
 		return false
 
 	player.hard_stop()

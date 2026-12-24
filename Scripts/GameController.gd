@@ -9,7 +9,6 @@ func _ready() -> void:
 	_hook_bottles()
 
 func _hook_bottles() -> void:
-	# Wait a frame so every pickup in the scene is already in its group.
 	await get_tree().process_frame
 	for p in get_tree().get_nodes_in_group("gravity_pickup"):
 		_bottles_total += 1

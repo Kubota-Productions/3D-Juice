@@ -77,12 +77,11 @@ func hard_stop() -> void:
 	jump_phase_timer = 0.0
 	_set_jump_profile()
 	slide.cancel()
-	dive.cancel()
 	slam.cancel()
 	_end_crouch(false)
 	wall.end_wall_movement(false)
 	wall.lockout_timer = 0.0
-	wall.kick_facing = false
+	#wall.kick_facing = false
 	ledge.cancel()
 	hover.cancel()
 	pole.cancel()
@@ -120,7 +119,6 @@ func set_body_center(world_center: Vector3) -> void:
 @export var movement_modules: Array[PlayerMovementModule] = []
 
 var slide: PlayerSlide
-var dive: PlayerDive
 var wall: PlayerWallMovement
 var ledge: PlayerLedgeGrab
 var hover: PlayerHover
@@ -135,10 +133,6 @@ var has_hover := false
 var is_sliding: bool:
 	get:
 		return slide != null and slide.is_active
-
-var is_diving: bool:
-	get:
-		return dive != null and dive.is_active
 
 var is_hovering: bool:
 	get:
@@ -171,14 +165,6 @@ var wall_run_speed: float:
 	get:
 		return wall.run_speed if wall != null else 0.0
 
-var max_wall_moves: int:
-	get:
-		return wall.max_moves if wall != null else 0
-
-var _wall_moves_used: int:
-	get:
-		return wall.moves_used if wall != null else 0
-
 var is_ledge_hanging: bool:
 	get:
 		return ledge != null and ledge.is_hanging
@@ -199,8 +185,6 @@ func _setup_modules() -> void:
 
 		if instance is PlayerSlide and slide == null:
 			slide = instance as PlayerSlide
-		elif instance is PlayerDive and dive == null:
-			dive = instance as PlayerDive
 		elif instance is PlayerWallMovement and wall == null:
 			wall = instance as PlayerWallMovement
 		elif instance is PlayerLedgeGrab and ledge == null:
@@ -218,7 +202,6 @@ func _setup_modules() -> void:
 		live_modules.append(instance)
 
 	has_slide = slide != null
-	has_dive = dive != null
 	has_wall = wall != null
 	has_ledge = ledge != null
 	has_hover = hover != null
@@ -230,9 +213,6 @@ func _setup_modules() -> void:
 		slide = PlayerSlide.new()
 		live_modules.append(slide)
 
-	if dive == null:
-		dive = PlayerDive.new()
-		live_modules.append(dive)
 	if hover == null:
 		hover = PlayerHover.new()
 		live_modules.append(hover)
@@ -265,6 +245,30 @@ func _setup_modules() -> void:
 
 var landing_brake_timer: float = 0.0
 @export var run_ramp_time: float = 0.35
+
+@export_group("Stamina")
+## Number of stamina chunks.
+@export var max_stamina: int = 4
+## Chunks spent by each action.
+@export var air_jump_cost: float = 1.0
+@export var wall_kick_cost: float = 1.0
+@export var wall_slide_cost: float = 1.0
+@export var high_jump_cost: float = 2.0
+@export var mantle_cost: float = 1.0
+## Normal jumps from the ground are free by default. Raise to make them cost stamina too.
+@export var ground_jump_cost: float = 0.0
+## Chunks recovered per second while doing each of these.
+@export var slide_recovery: float = 1.0
+@export var wall_run_recovery: float = 1.0
+## Walking (moving on the ground without running) also refills stamina.
+@export var walk_recovery: float = 0.5
+## Running on the ground. 0 = running doesn't refill stamina.
+@export var run_recovery: float = 0.0
+## Recovery while doing none of them. 0 = only sliding and wall running refill stamina.
+@export var passive_recovery: float = 0.0
+
+signal stamina_denied
+var stamina: float = 4.0
 
 @export_group("Crouch")
 @export var crouch_speed: float = 1.75
@@ -360,6 +364,7 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 	_setup_modules()
+	stamina = float(max_stamina)
 
 	model_yaw_basis = character_model.global_basis
 	model_base_scale = character_model.scale
@@ -421,10 +426,10 @@ func _physics_process(delta: float) -> void:
 	spring_arm.update_look(delta)
 
 	ledge.tick(delta)
-	dive.tick(delta)
 
 	_read_input(delta)
 	_update_ground_state(delta)
+	_update_stamina(delta)
 
 	if not ledge.is_active():
 		if has_pole:
@@ -432,8 +437,6 @@ func _physics_process(delta: float) -> void:
 			
 
 		if not pole.is_active and not pole.just_released:
-			if has_dive:
-				dive.update(delta)
 			if has_slam:
 				slam.update(delta)
 			if has_slide:
@@ -543,10 +546,10 @@ func _update_ground_state(delta: float) -> void:
 			_trigger_landing_squash(_last_air_fall_speed)
 		_last_air_fall_speed = 0.0
 
-		if not was_grounded_last_frame and not slide.is_active and not dive.is_active and planar_velocity.length() > max_landing_speed:
+		if not was_grounded_last_frame and not slide.is_active and planar_velocity.length() > max_landing_speed:
 			landing_brake_timer = landing_brake_time
 
-		if slide.is_active or dive.is_active:
+		if slide.is_active:
 			landing_brake_timer = 0.0
 		elif landing_brake_timer > 0.0:
 			landing_brake_timer -= delta
@@ -560,8 +563,7 @@ func _update_ground_state(delta: float) -> void:
 		coyote_timer = coyote_time
 		jumps_used = 0
 		jump_phase = JumpPhase.NONE
-		wall.kick_facing = false
-		dive.on_grounded()
+		#wall.kick_facing = false
 		hover.on_grounded()
 		_set_jump_profile()
 	else:
@@ -628,13 +630,8 @@ func _apply_gravity(delta: float) -> void:
 
 	if pole.apply_gravity(delta):
 		return
-		
 	if wall.apply_gravity(delta):
 		return
-
-	if dive.apply_gravity(delta):
-		return
-	
 	if hover.apply_gravity(delta):
 		return
 
@@ -693,13 +690,18 @@ func _handle_jump(_delta: float) -> void:
 	if coyote_timer > 0.0:
 		if slide.is_active or slide.jump_grace_timer > 0.0:
 			start_jump(JumpKind.SLIDE, slide.get_jump_launch())
-			dive.on_slide_jump()
-			slide.end(false)
 			_end_crouch(false)
 		elif is_crouching or _crouch_jump_grace_timer > 0.0:
-			start_jump(JumpKind.CROUCH)
+			# High jump: costs extra stamina, otherwise you just get a normal jump.
+			if try_spend_stamina(high_jump_cost):
+				start_jump(JumpKind.CROUCH)
+			else:
+				start_jump()
 			_end_crouch(false)
 		else:
+			if not try_spend_stamina(ground_jump_cost):
+				jump_buffer_timer = 0.0
+				return
 			start_jump()
 
 		jump_buffer_timer = 0.0
@@ -707,6 +709,10 @@ func _handle_jump(_delta: float) -> void:
 		jumps_used = 1
 
 	elif jumps_used < max_jumps:
+		if not try_spend_stamina(air_jump_cost):
+			jump_buffer_timer = 0.0
+			return
+
 		start_jump()
 		jump_buffer_timer = 0.0
 
@@ -721,12 +727,11 @@ func _handle_jump(_delta: float) -> void:
 
 
 func start_jump(kind: JumpKind = JumpKind.NORMAL, planar_launch: Vector3 = Vector3.ZERO) -> void:
-	dive.is_active = false
 
 	_set_jump_profile(kind)
 
-	if kind != JumpKind.WALL:
-		wall.kick_facing = false
+	#if kind != JumpKind.WALL:
+	#	wall.kick_facing = false
 
 	var predicted_velocity: Vector3 = get_predicted_velocity()
 	var impulse: Vector3 = -predicted_velocity.project(up_direction) + up_direction * _active_jump_velocity
@@ -882,13 +887,8 @@ func _update_model_orientation(delta: float) -> void:
 func _get_target_speed() -> float:
 	if slide.is_active:
 		return slide.get_speed()
-
-	if dive.is_active:
-		return dive.current_speed
-
 	if wall.is_wall_running:
 		return wall.current_run_speed
-
 	if hover.is_active:
 		return hover.current_speed
 	if is_crouching:
@@ -902,16 +902,10 @@ func _get_target_motion() -> Dictionary:
 
 	if pole.is_active:
 		return pole.get_target_motion()
-		
 	if slide.is_active:
 		return slide.get_target_motion()
-
 	if slam.is_active:
 		return slam.get_target_motion()
-	
-	if dive.is_active:
-		return dive.get_target_motion()
-
 	var wall_motion: Dictionary = wall.get_target_motion()
 	if not wall_motion.is_empty():
 		return wall_motion
@@ -936,7 +930,7 @@ func _get_target_motion() -> Dictionary:
 func _handle_movement(delta: float) -> void:
 
 	var is_moving_input: bool = (
-		move_input.length_squared() > 0.0 or slide.is_active or wall.is_wall_running or dive.is_active or hover.is_active
+		move_input.length_squared() > 0.0 or slide.is_active or wall.is_wall_running or hover.is_active
 	)
 
 	if is_moving_input:
@@ -954,25 +948,36 @@ func _handle_movement(delta: float) -> void:
 	var current_planar_velocity: Vector3 = velocity.slide(up_direction)
 	var target_planar_velocity: Vector3 = target_velocity.slide(up_direction)
 
-	var max_accel: float
-	if slide.is_active:
-		max_accel = slide.acceleration
-	elif slam.is_active:
-		max_accel = slam.horizontal_deceleration
-	elif wall.is_wall_running or wall.is_wall_climbing:
-		max_accel = PlayerWallMovement.RUN_ACCELERATION
-	elif dive.is_active:
-		max_accel = dive.acceleration
-	elif hover.is_active:
-		max_accel = hover.get_acceleration()
-	elif pole.is_active:
-		max_accel = pole.get_acceleration()
+	if not is_on_floor() and not slide.is_active and not slam.is_active and not wall.is_wall_running and not wall.is_wall_climbing and not hover.is_active and not pole.is_active:
+		# In the air, preserve existing momentum instead of constantly steering
+		# velocity toward the ground movement target (or toward zero without input).
+		# Air input can steer sideways, but cannot apply acceleration against the
+		# current travel direction and bleed off speed.
+		if move_input.length_squared() > 0.001:
+			var air_direction: Vector3 = get_input_direction()
+			var air_acceleration: Vector3 = air_direction * move_acceleration * air_factor
+			if current_planar_velocity.length_squared() > 0.0001:
+				var travel_direction: Vector3 = current_planar_velocity.normalized()
+				air_acceleration = air_acceleration.slide(travel_direction)
+			add_acceleration(air_acceleration)
 	else:
-		max_accel = (move_acceleration if is_moving_input else move_deceleration) * air_factor
+		var max_accel: float
+		if slide.is_active:
+			max_accel = slide.acceleration
+		elif slam.is_active:
+			max_accel = slam.horizontal_deceleration
+		elif wall.is_wall_running or wall.is_wall_climbing:
+			max_accel = PlayerWallMovement.RUN_ACCELERATION
+		elif hover.is_active:
+			max_accel = hover.get_acceleration()
+		elif pole.is_active:
+			max_accel = pole.get_acceleration()
+		else:
+			max_accel = (move_acceleration if is_moving_input else move_deceleration) * air_factor
 
-	add_acceleration(
-		acceleration_toward(current_planar_velocity, target_planar_velocity, max_accel, delta)
-	)
+		add_acceleration(
+			acceleration_toward(current_planar_velocity, target_planar_velocity, max_accel, delta)
+		)
 
 	_update_model_orientation(delta)
 
@@ -980,7 +985,7 @@ func _handle_movement(delta: float) -> void:
 		move_direction = target["target_forward"]
 		current_speed = _get_target_speed()
 
-		if not wall.is_wall_sliding and not wall.is_wall_climbing and not wall.kick_facing and not pole.is_active:
+		if not wall.is_wall_sliding and not wall.is_wall_climbing and not pole.is_active:
 			var up := up_direction
 			var target_forward := move_direction.slide(up).normalized()
 
@@ -1081,6 +1086,42 @@ func is_moving() -> bool:
 	return move_input.length_squared() > 0.001
 
 
+func has_stamina(cost: float) -> bool:
+	return cost <= 0.0 or stamina >= cost - 0.0001
+
+
+## Spends `cost` chunks if you have them. Returns false (and tells the HUD) if not.
+func try_spend_stamina(cost: float) -> bool:
+	if cost <= 0.0:
+		return true
+
+	if not has_stamina(cost):
+		stamina_denied.emit()
+		return false
+
+	stamina = maxf(stamina - cost, 0.0)
+	return true
+
+
+func add_stamina(amount: float) -> void:
+	stamina = minf(stamina + amount, float(max_stamina))
+
+
+func _update_stamina(delta: float) -> void:
+	var rate: float = passive_recovery
+
+	if slide.is_active:
+		rate += slide_recovery
+	if wall.is_wall_running:
+		rate += wall_run_recovery
+
+	if is_on_floor() and not slide.is_active and get_planar_speed() > 0.5 and move_input.length_squared() > 0.0:
+		rate += run_recovery if is_running else walk_recovery
+
+	if rate > 0.0:
+		add_stamina(rate * delta)
+
+
 func get_planar_speed() -> float:
 	return velocity.slide(up_direction).length()
 
@@ -1098,6 +1139,7 @@ func force_idle() -> void:
 	_last_air_fall_speed = 0.0
 	turn_rate = 0.0
 	landing_brake_timer = 0.0
+	stamina = float(max_stamina)
 
 	if Particle_Controller:
 		Particle_Controller.clear()

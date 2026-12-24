@@ -101,7 +101,6 @@ func update(delta: float) -> void:
 
 	_update_slowdown(delta)
 
-
 func _should_end() -> bool:
 	return (
 		player.is_on_floor()
@@ -110,7 +109,6 @@ func _should_end() -> bool:
 		or player.wall.state != PlayerWallMovement.WallState.NONE
 		or player.ledge.is_active()
 	)
-
 
 func _update_slowdown(delta: float) -> void:
 	var planar: Vector3 = player.velocity.slide(player.up_direction)

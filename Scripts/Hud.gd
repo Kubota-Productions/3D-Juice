@@ -19,8 +19,8 @@ var flash_time: float = 0.0
 var base_bar_color: Color = Color.WHITE
 
 @export_group("Speed Lines")
-@export var speed_lines_start_ratio: float = 0.55  
-@export var speed_lines_full_ratio: float = 0.9   
+@export var speed_lines_start_ratio: float = 0.55
+@export var speed_lines_full_ratio: float = 0.9
 @export var speed_lines_smoothing_time: float = 0.25
 @export var speed_lines_shift_align_min: float = 0.2
 @export var speed_lines_shift_align_full: float = 0.7
@@ -30,11 +30,17 @@ var speed_lines_intensity: float = 0.0
 @export var wall_power_indicator1: Control
 @export var wall_power_indicator2: Control
 
-@export_group("Dive Indicator")
-@export var Dive_indicator1: Control
-@export var dive_indicator_min_scale: float = 0.2
-@export var dive_indicator_shrink_speed: float = 8.0
-var _dive_indicator_scale: float = 1.0
+@export_group("Stamina Bar")
+## Optional: assign a StaminaBar node to place it yourself. If empty, one is created at the bottom centre.
+@export var stamina_bar: StaminaBar
+@export var stamina_bar_margin_bottom: float = 48.0
+@export var stamina_bar_hide_when_full: bool = false
+
+@export_group("Speed Display")
+## Optional: assign a Label to place it yourself. If empty, one is created below the stamina bar.
+@export var speed_label: Label
+@export var speed_label_margin: float = 4.0
+@export var speed_label_font_size: int = 18
 
 @export_group("Tooltip")
 @export var tooltip_item: Control
@@ -50,20 +56,25 @@ func _ready() -> void:
 	if shift_power_bar:
 		base_bar_color = shift_power_bar.modulate
 	_setup_bottle_counter()
+	_setup_stamina_bar()
+	_setup_speed_display()
 
 
 func _process(delta: float) -> void:
 	update_graphics(delta)
-	update_wall_indicators()
-	update_dive_indicator(delta)
+	_update_stamina_bar()
+	_update_speed_display()
+	#update_wall_indicators()
 	if Cam_controller == null or player_cam == null:
 		return
+
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("DismissToolTip"):
 		if tooltip_item:
 			tooltip_item.visible = not tooltip_item.visible
 		get_viewport().set_input_as_handled()
+
 
 func _setup_bottle_counter() -> void:
 	var bottles: Array[Node] = get_tree().get_nodes_in_group("gravity_pickup")
@@ -79,15 +90,18 @@ func _setup_bottle_counter() -> void:
 
 	_update_bottle_label()
 
+
 func _on_bottle_collected() -> void:
 	_bottles_picked_up += 1
 	_update_bottle_label()
+
 
 func _update_bottle_label() -> void:
 	if not bottle_label:
 		return
 	var bottles_left: int = _bottles_total - _bottles_picked_up
 	bottle_label.text = bottle_text_format % [_bottles_picked_up, bottles_left]
+
 
 func update_graphics(delta: float) -> void:
 	if Cam_controller == null or player_cam == null:
@@ -152,34 +166,59 @@ func update_graphics(delta: float) -> void:
 		if mat:
 			mat.set_shader_parameter("intensity", speed_lines_intensity)
 
-func update_dive_indicator(delta: float) -> void:
-	if not player or not Dive_indicator1:
+
+func _setup_stamina_bar() -> void:
+	if player == null:
 		return
 
-	Dive_indicator1.pivot_offset = Dive_indicator1.size / 2.0
+	if stamina_bar == null:
+		stamina_bar = StaminaBar.new()
+		add_child(stamina_bar)
 
-	var target: float = lerpf(dive_indicator_min_scale, 1.0, player.dive.get_ready_fraction())
+		var bar_size: Vector2 = stamina_bar.custom_minimum_size
+		stamina_bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+		stamina_bar.offset_left = -bar_size.x * 0.5
+		stamina_bar.offset_right = bar_size.x * 0.5
+		stamina_bar.offset_top = -(stamina_bar_margin_bottom + bar_size.y)
+		stamina_bar.offset_bottom = -stamina_bar_margin_bottom
 
-	if target < _dive_indicator_scale:
-		_dive_indicator_scale = move_toward(_dive_indicator_scale, target, dive_indicator_shrink_speed * delta)
-	else:
-		_dive_indicator_scale = target
+	stamina_bar.set_chunks(player.max_stamina)
+	player.stamina_denied.connect(stamina_bar.flash)
 
-	Dive_indicator1.scale = Vector2.ONE * _dive_indicator_scale
 
-func update_wall_indicators() -> void:
-	if not player:
+func _setup_speed_display() -> void:
+	if speed_label == null:
+		speed_label = Label.new()
+		add_child(speed_label)
+
+	speed_label.name = "SpeedLabel"
+	speed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	speed_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	speed_label.add_theme_font_size_override("font_size", speed_label_font_size)
+
+	# Centre the speed readout directly underneath the stamina bar.
+	speed_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	var bar_height: float = stamina_bar.custom_minimum_size.y if stamina_bar else 0.0
+	speed_label.offset_left = -80.0
+	speed_label.offset_right = 80.0
+	speed_label.offset_top = -(stamina_bar_margin_bottom + bar_height + speed_label_margin + 24.0)
+	speed_label.offset_bottom = -(stamina_bar_margin_bottom + bar_height + speed_label_margin)
+
+
+func _update_stamina_bar() -> void:
+	if stamina_bar == null or player == null:
 		return
 
-	var remaining: int = _wall_moves_remaining()
-	if wall_power_indicator1:
-		wall_power_indicator1.visible = remaining >= 1
-	if wall_power_indicator2:
-		wall_power_indicator2.visible = remaining >= 2
+	stamina_bar.set_value(player.stamina)
 
-func _wall_moves_remaining() -> int:
-	if player.movement_locked or player.is_ots_mode:
-		return 0
-	return maxi(player.max_wall_moves - player._wall_moves_used, 0)
-	
-	
+	if stamina_bar_hide_when_full:
+		stamina_bar.visible = player.stamina < float(player.max_stamina) - 0.001
+
+
+func _update_speed_display() -> void:
+	if speed_label == null or player == null:
+		return
+
+	# Planar speed measures movement along the ground/wall, excluding vertical velocity.
+	var current_speed: float = player.get_planar_speed()
+	speed_label.text = "%.1f" % current_speed

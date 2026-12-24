@@ -627,13 +627,6 @@ func update(delta: float) -> void:
 			_apply_pole_time_scale()
 			return
 		
-	if player.is_diving:
-
-		if current_anim_state != AnimState.DIVE:
-
-			current_anim_state = AnimState.DIVE
-
-			_travel_if_present(DIVE_STATE)
 	if player.is_hovering:
 
 		if current_anim_state != AnimState.HOVER:
@@ -658,7 +651,6 @@ func update(delta: float) -> void:
 		and not player.is_wall_running
 		and not player.is_wall_climbing
 		and not player.is_sliding
-		and not player.is_diving
 	):
 		if _predict_landing_within(land_anim_duration):
 
@@ -668,7 +660,7 @@ func update(delta: float) -> void:
 
 			_travel_if_present("Land")
 
-	if !was_on_floor and on_floor and not land_anim_active and not player.is_sliding and not player.is_diving:
+	if !was_on_floor and on_floor and not land_anim_active and not player.is_sliding:
 
 		land_anim_active = true
 		current_anim_state = AnimState.LAND

@@ -11,6 +11,8 @@ height = 0.15
 radius = 1.0
 
 [node name="CharacterBody3D" type="CharacterBody3D" unique_id=1969114626 node_paths=PackedStringArray("bike_camera", "left_dismount_point", "right_dismount_point", "bikebase", "wheel", "monoch", "camera_rig") groups=["interactable", "tktarget"]]
+floor_stop_on_slope = false
+floor_block_on_wall = false
 script = ExtResource("1_xnih8")
 bike_camera = NodePath("SpringArm3D/Camera3D")
 left_dismount_point = NodePath("DismountPointLeft")
