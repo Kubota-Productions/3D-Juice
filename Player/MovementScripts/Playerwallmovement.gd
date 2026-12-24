@@ -11,13 +11,14 @@ enum WallState { NONE, RUNNING, SLIDING, CLIMBING }
 @export var slide_speed: float = 2.0
 @export var slide_turn_speed: float = 16.0
 @export var jump_away_speed: float = 6.5
-@export var jump_air_control: float = 0.2
+@export var jump_air_control: float = 2
 @export var regrab_delay: float = 0.25
 
 @export_group("Wall Run Placement")
 @export var run_wall_gap: float = 0.03
 @export var run_attach_gain: float = 12.0
 @export var run_attach_max_speed: float = 8.0
+@export_flags_3d_physics var wall_detection_mask: int = 1
 
 const RUN_MAX_APPROACH := 0.64
 const SLIDE_MIN_APPROACH := 0.3
@@ -63,20 +64,30 @@ func try_start_run() -> bool:
 	if planar.length() < run_min_speed:
 		return false
 
-	var heading: Vector3 = planar.normalized()
-	var right: Vector3 = heading.cross(player.up_direction)
-	var center: Vector3 = player.get_body_center()
+	# Use camera direction for wall approach detection.
+	var camera: Camera3D = player.get_node("SpringArm3D/Cameraoffset/Camera3D")
+	var camera_forward: Vector3 = -camera.global_transform.basis.z
+	camera_forward = camera_forward.slide(player.up_direction).normalized()
+	var camera_right: Vector3 = camera_forward.cross(player.up_direction).normalized()
 
+	var center: Vector3 = player.get_body_center()
 	var best: Dictionary = {}
 	var best_distance: float = INF
-	var candidates: Array[Dictionary] = [probe_wall(right), probe_wall(-right)]
+
+	var candidates: Array[Dictionary] = [
+		probe_wall(camera_forward),
+		probe_wall(camera_right),
+		probe_wall(-camera_right)
+	]
 
 	for hit in candidates:
 		if hit.is_empty():
 			continue
 
 		var normal: Vector3 = hit["normal"]
-		if absf(heading.dot(normal)) > RUN_MAX_APPROACH:
+
+		# Check the camera angle against the wall.
+		if absf(camera_forward.dot(normal)) > RUN_MAX_APPROACH:
 			continue
 
 		var distance: float = center.distance_to(hit["position"])
@@ -88,27 +99,26 @@ func try_start_run() -> bool:
 		return false
 
 	var best_normal: Vector3 = best["normal"]
-	var along: Vector3 = heading.slide(best_normal)
+
+	# Keep movement direction based on player momentum.
+	var along: Vector3 = planar.normalized().slide(best_normal)
 	if along.length_squared() < 0.0001:
 		return false
 
 	set_state(WallState.RUNNING)
-	# Wall running stays at a constant height; discard any vertical entry velocity.
 	player.velocity = player.velocity.slide(player.up_direction)
 	wall_normal = best_normal
 	gap = measure_wall_gap(best)
 	run_direction = along.normalized()
 
-	# Keep the incoming velocity along the wall, then add an entry boost
-	# scaled by how parallel the approach is. The boost is additive, so
-	# successive wall runs can build momentum rather than resetting it.
 	var parallel_factor: float = clampf(along.length() / planar.length(), 0.0, 1.0)
 	var entry_boost: float = run_entry_speed_bonus * parallel_factor
 	current_run_speed = along.length() + entry_boost
-	update_side()
 
+	update_side()
 	player.jump_phase = Player.JumpPhase.NONE
 	player.jump_phase_timer = 0.0
+
 	return true
 
 
@@ -308,31 +318,55 @@ func face_wall(delta: float, normal: Vector3, turn_speed: float) -> void:
 
 
 func probe_wall(direction: Vector3) -> Dictionary:
-	var from: Vector3 = player.get_body_center()
-	var query := PhysicsRayQueryParameters3D.create(
-		from,
-		from + direction * check_distance,
-		player.collision_mask,
-		[player.get_rid()]
-	)
-	var hit: Dictionary = player.get_world_3d().direct_space_state.intersect_ray(query)
+	var center: Vector3 = player.get_body_center()
+	var space_state = player.get_world_3d().direct_space_state
 
-	if hit.is_empty():
-		return {}
+	var offsets: Array[float] = [
+	0.0,
+	player.get_capsule_radius() * 0.5,
+	-player.get_capsule_radius() * 0.5,
+	player.get_capsule_radius(),
+	-player.get_capsule_radius(),
+	player.get_capsule_radius() * 1.5,
+	-player.get_capsule_radius() * 1.5,
+	player.get_capsule_radius() * 2.0,
+	-player.get_capsule_radius() * 2.0
+	]
 
-	var collider: Object = hit["collider"]
-	if collider is CharacterBody3D or collider is RigidBody3D:
-		if player.has_pole and player.pole.is_pole_collider(collider):
-			return {}
+	for offset in offsets:
+		var from: Vector3 = center + player.up_direction * offset
 
-	var surface_normal: Vector3 = hit["normal"]
-	var flat: Vector3 = surface_normal.slide(player.up_direction)
+		var query := PhysicsRayQueryParameters3D.create(
+			from,
+			from + direction.normalized() * check_distance,
+			player.collision_mask,
+			[player.get_rid()]
+		)
 
-	if absf(surface_normal.dot(player.up_direction)) > 0.3 or flat.length_squared() < 0.0001:
-		return {}
+		var hit: Dictionary = space_state.intersect_ray(query)
 
-	hit["normal"] = flat.normalized()
-	return hit
+		if hit.is_empty():
+			continue
+
+		var collider: Object = hit["collider"]
+
+		if collider is CharacterBody3D or collider is RigidBody3D:
+			if player.has_pole and player.pole.is_pole_collider(collider):
+				continue
+
+		var surface_normal: Vector3 = hit["normal"]
+		var flat: Vector3 = surface_normal.slide(player.up_direction)
+
+		if absf(surface_normal.dot(player.up_direction)) > 0.3:
+			continue
+
+		if flat.length_squared() < 0.0001:
+			continue
+
+		hit["normal"] = flat.normalized()
+		return hit
+
+	return {}
 
 
 func measure_wall_gap(hit: Dictionary) -> float:
