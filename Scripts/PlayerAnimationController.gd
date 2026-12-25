@@ -15,6 +15,14 @@ var mesh_instances: Array[MeshInstance3D] = []
 
 var smoothed_locomotion_speed: float = 0.0
 
+@export_group("Power Sprint Blend")
+## Above run speed plus this margin the locomotion blend moves toward the PowerSprint animation.
+@export var power_sprint_speed_margin: float = 0.25
+## How much extra speed (m/s) it takes to fully reach the PowerSprint animation.
+@export var power_sprint_blend_range: float = 1.5
+## Blend-space position of the PowerSprint point (matches the BlendSpace1D).
+@export var power_sprint_blend_position: float = 15.0
+
 @export_group("Wall Run Lean")
 @export var wall_run_lean_angle_deg: float = 8.0
 @export var wall_run_lean_smoothing_speed: float = 10.0
@@ -22,8 +30,14 @@ var smoothed_locomotion_speed: float = 0.0
 var current_wall_run_lean: float = 0.0
 
 @export_group("Wall Run Animation")
+## Speed along the wall at which the animation plays at its authored speed (scale 1.0).
+@export var wall_run_anim_reference_speed: float = 6.0
 @export var wall_run_speed_scale_min: float = 0.25
-@export var wall_run_speed_scale_max: float = 1.25
+@export var wall_run_speed_scale_max: float = 2.0
+## How quickly the playback speed follows the actual speed (higher = snappier).
+@export var wall_run_scale_smoothing_speed: float = 12.0
+
+var _wall_run_scale: float = 1.0
 
 var _wall_run_time_scale_params: Dictionary = {}
 var _current_wall_run_state: String = ""
@@ -358,7 +372,7 @@ func _setup_hover_state() -> void:
 			_ensure_transition(machine, HOVER_STATE, to_state, out_of_hover_blend_time)
 
 func _push_blend_positions() -> void:
-	animation_tree.set(LOCOMOTION_BLEND_PARAM, smoothed_locomotion_speed)
+	animation_tree.set(LOCOMOTION_BLEND_PARAM, _get_locomotion_blend_position())
 	animation_tree.set(CROUCH_BLEND_PARAM, smoothed_locomotion_speed)
 
 
@@ -421,25 +435,33 @@ func _get_wall_run_state_name() -> String:
 	return WALL_RUN_RIGHT_STATE if player.wall_side > 0 else WALL_RUN_LEFT_STATE
 
 
+func _get_wall_run_along_speed() -> float:
+	# Speed actually travelled along the wall, ignoring the push into it.
+	if player.wall != null and player.wall.run_direction != Vector3.ZERO:
+		return absf(player.velocity.dot(player.wall.run_direction))
+	return player.get_planar_speed()
+
+
 func _get_wall_run_target_time_scale() -> float:
-	var reference_speed: float = maxf(player.wall_run_speed, 0.001)
+	var reference_speed: float = maxf(wall_run_anim_reference_speed, 0.001)
 
 	return clampf(
-		smoothed_locomotion_speed / reference_speed,
+		_get_wall_run_along_speed() / reference_speed,
 		wall_run_speed_scale_min,
 		wall_run_speed_scale_max
 	)
 
 
-func _apply_wall_run_time_scale() -> void:
+func _apply_wall_run_time_scale(delta: float) -> void:
 	var param: String = _wall_run_time_scale_params.get(_current_wall_run_state, "")
 	if param.is_empty():
 		return
 
-	animation_tree.set(
-		param,
-		_get_wall_run_target_time_scale()
-	)
+	var weight: float = 1.0 - exp(-wall_run_scale_smoothing_speed * delta)
+	_wall_run_scale = lerpf(_wall_run_scale, _get_wall_run_target_time_scale(), weight)
+	animation_tree.set(param, _wall_run_scale)
+
+
 func _find_first_of_type(root: Node, type_name: String) -> Node:
 	for child in root.get_children():
 		if child.is_class(type_name):
@@ -756,11 +778,12 @@ func update(delta: float) -> void:
 
 				current_anim_state = AnimState.WALL_RUN
 				_current_wall_run_state = wall_run_state
+				_wall_run_scale = _get_wall_run_target_time_scale()
 
 				_travel_if_present(wall_run_state)
 
 			_update_locomotion_speed(delta)
-			_apply_wall_run_time_scale()
+			_apply_wall_run_time_scale(delta)
 
 			animation_tree.set(
 				LOCOMOTION_BLEND_PARAM,
@@ -835,7 +858,7 @@ func update(delta: float) -> void:
 
 	animation_tree.set(
 		LOCOMOTION_BLEND_PARAM,
-		smoothed_locomotion_speed
+		_get_locomotion_blend_position()
 	)
 
 	if not was_grounded_locomotion:
@@ -843,6 +866,19 @@ func update(delta: float) -> void:
 		_travel_if_present(
 			LOCOMOTION_STATE
 		)
+
+
+func _get_locomotion_blend_position() -> float:
+	var start: float = player.run_speed + power_sprint_speed_margin
+	if smoothed_locomotion_speed <= start:
+		return smoothed_locomotion_speed
+
+	var amount: float = clampf(
+		(smoothed_locomotion_speed - start) / maxf(power_sprint_blend_range, 0.001),
+		0.0,
+		1.0
+	)
+	return lerpf(start, power_sprint_blend_position, amount)
 
 
 func _update_locomotion_speed(delta: float) -> void:

@@ -237,10 +237,20 @@ func _setup_modules() -> void:
 @export var walk_speed: float = 2.5
 @export var run_speed: float = 5.0
 @export var move_acceleration: float = 35.0
-@export var move_deceleration: float = 45.0
+@export var move_deceleration: float = 90.0
 @export var rotation_speed: float = 8.0
 @export var landing_brake_acceleration: float = 60.0
 @export var landing_brake_time: float = 0.3
+
+@export_group("Running")
+## On: you run whenever you move. Off: you walk (nothing makes you run). Shift is used for wall climbing.
+@export var always_run: bool = true
+
+@export_group("Overspeed")
+## Ground deceleration (m/s per second) while above your walk/run speed. Low = momentum lingers.
+@export var overspeed_decay: float = 4.0
+## How fast (rad/s) your direction of travel can turn toward the input while above run speed.
+@export var overspeed_turn_rate: float = 4.0
 @export var max_landing_speed: float = 8.0
 
 var landing_brake_timer: float = 0.0
@@ -253,6 +263,22 @@ var landing_brake_timer: float = 0.0
 @export var air_jump_cost: float = 1.0
 @export var wall_kick_cost: float = 1.0
 @export var wall_slide_cost: float = 1.0
+## Switching onto a wall you run into while wall running.
+@export var wall_corner_cost: float = 2.0
+
+@export_group("Wall Fatigue")
+## Fatigue (0..1) gained per second while wall running.
+@export var wall_fatigue_build: float = 0.25
+## Fatigue lost per second when not wall running.
+@export var wall_fatigue_decay: float = 0.35
+## Stamina chunks lost per second at full fatigue (1.0) while wall running.
+@export var wall_fatigue_drain: float = 1.0
+## Fatigue build speeds up by this much (as a multiplier, per second) for every second since last touching the ground.
+@export var wall_fatigue_airtime_ramp: float = 0.5
+## Cap on the airtime build multiplier.
+@export var wall_fatigue_max_multiplier: float = 4.0
+## Fatigue above this stops wall running from building stamina and starts draining it.
+const WALL_FATIGUE_MIDPOINT: float = 0.5
 @export var high_jump_cost: float = 2.0
 @export var mantle_cost: float = 1.0
 ## Normal jumps from the ground are free by default. Raise to make them cost stamina too.
@@ -264,11 +290,15 @@ var landing_brake_timer: float = 0.0
 @export var walk_recovery: float = 0.5
 ## Running on the ground. 0 = running doesn't refill stamina.
 @export var run_recovery: float = 0.0
+## Standing still on the ground (barely moving) also refills stamina.
+@export var idle_recovery: float = 0.5
 ## Recovery while doing none of them. 0 = only sliding and wall running refill stamina.
 @export var passive_recovery: float = 0.0
 
 signal stamina_denied
 var stamina: float = 4.0
+var wall_fatigue: float = 0.0
+var time_since_grounded: float = 0.0
 
 @export_group("Crouch")
 @export var crouch_speed: float = 1.75
@@ -502,14 +532,10 @@ func _read_input(delta: float) -> void:
 		jump_buffer_timer = 0.0
 		return
 
-	if Input.is_action_pressed("Run") and move_input.length_squared() > 0.0 and not is_crouching:
-		run_timer += delta
-
-		if run_timer >= RUN_THRESHOLD:
-			is_running = true
-	else:
-		run_timer = 0.0
-		is_running = false
+	# Shift no longer makes you run. You run whenever you move (unless crouching),
+	# or walk instead if always_run is turned off.
+	run_timer = 0.0
+	is_running = always_run and move_input.length_squared() > 0.0 and not is_crouching
 
 	if Input.is_action_just_pressed("Jump"):
 		jump_buffer_timer = jump_buffer
@@ -975,9 +1001,12 @@ func _handle_movement(delta: float) -> void:
 		else:
 			max_accel = (move_acceleration if is_moving_input else move_deceleration) * air_factor
 
-		add_acceleration(
-			acceleration_toward(current_planar_velocity, target_planar_velocity, max_accel, delta)
-		)
+		if _try_overspeed_ramp(current_planar_velocity, target_planar_velocity, is_moving_input, delta, max_accel):
+			pass
+		else:
+			add_acceleration(
+				acceleration_toward(current_planar_velocity, target_planar_velocity, max_accel, delta)
+			)
 
 	_update_model_orientation(delta)
 
@@ -1005,6 +1034,43 @@ func _handle_movement(delta: float) -> void:
 
 	update_turn_rate(delta)
 	apply_lean(delta)
+
+
+## On the ground, above walk/run speed: slowly bleed speed down to the speed the
+## current input asks for (walk or run; run speed with no input), steering gently.
+## Returns true if it handled the movement this frame.
+func _try_overspeed_ramp(
+	current_planar: Vector3,
+	target_planar: Vector3,
+	has_input: bool,
+	delta: float,
+	max_accel: float
+) -> bool:
+	if not is_on_floor() or slide.is_active or slam.is_active or wall.is_wall_running \
+			or wall.is_wall_climbing or hover.is_active or pole.is_active:
+		return false
+
+	var planar_speed: float = current_planar.length()
+	var floor_speed: float = target_planar.length() if has_input else run_speed
+	floor_speed = maxf(floor_speed, 0.0)
+	if planar_speed <= floor_speed + 0.05:
+		return false
+
+	var direction: Vector3 = current_planar / planar_speed
+	if has_input and target_planar.length_squared() > 0.0001:
+		var wanted: Vector3 = target_planar.normalized()
+		var angle: float = direction.angle_to(wanted)
+		if angle > 0.0001:
+			var step: float = minf(angle, overspeed_turn_rate * delta)
+			var axis: Vector3 = direction.cross(wanted)
+			if axis.length_squared() < 0.000001:
+				axis = up_direction
+			direction = direction.rotated(axis.normalized(), step)
+
+	var new_speed: float = move_toward(planar_speed, floor_speed, overspeed_decay * delta)
+	var desired: Vector3 = direction * new_speed
+	add_acceleration((desired - current_planar) / maxf(delta, 0.0001))
+	return true
 
 
 func update_turn_rate(delta: float) -> void:
@@ -1104,21 +1170,40 @@ func try_spend_stamina(cost: float) -> bool:
 
 
 func add_stamina(amount: float) -> void:
-	stamina = minf(stamina + amount, float(max_stamina))
+	stamina = clampf(stamina + amount, 0.0, float(max_stamina))
 
 
 func _update_stamina(delta: float) -> void:
+	if is_on_floor():
+		time_since_grounded = 0.0
+	else:
+		time_since_grounded += delta
+
 	var rate: float = passive_recovery
 
 	if slide.is_active:
 		rate += slide_recovery
 	if wall.is_wall_running:
-		rate += wall_run_recovery
+		var build_multiplier: float = minf(1.0 + time_since_grounded * wall_fatigue_airtime_ramp, wall_fatigue_max_multiplier)
+		wall_fatigue = minf(wall_fatigue + wall_fatigue_build * build_multiplier * delta, 1.0)
+		if wall_fatigue <= WALL_FATIGUE_MIDPOINT:
+			# Recovery fades out as fatigue approaches the midpoint.
+			rate += wall_run_recovery * (1.0 - wall_fatigue / WALL_FATIGUE_MIDPOINT)
+		else:
+			var over: float = (wall_fatigue - WALL_FATIGUE_MIDPOINT) / (1.0 - WALL_FATIGUE_MIDPOINT)
+			rate -= wall_fatigue_drain * over
+	else:
+		wall_fatigue = maxf(wall_fatigue - wall_fatigue_decay * delta, 0.0)
 
-	if is_on_floor() and not slide.is_active and get_planar_speed() > 0.5 and move_input.length_squared() > 0.0:
-		rate += run_recovery if is_running else walk_recovery
+	if is_on_floor() and not slide.is_active:
+		var planar_speed: float = get_planar_speed()
+		if planar_speed <= 0.5:
+			# Standing still (or pushing against something without moving).
+			rate += idle_recovery
+		elif move_input.length_squared() > 0.0:
+			rate += run_recovery if is_running else walk_recovery
 
-	if rate > 0.0:
+	if rate != 0.0:
 		add_stamina(rate * delta)
 
 
@@ -1140,6 +1225,8 @@ func force_idle() -> void:
 	turn_rate = 0.0
 	landing_brake_timer = 0.0
 	stamina = float(max_stamina)
+	wall_fatigue = 0.0
+	time_since_grounded = 0.0
 
 	if Particle_Controller:
 		Particle_Controller.clear()

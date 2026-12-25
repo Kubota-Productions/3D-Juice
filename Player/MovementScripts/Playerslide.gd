@@ -6,6 +6,8 @@ extends PlayerMovementModule
 @export var speed: float = 7.5
 ## The slide finishes when its speed drops below this.
 @export var end_speed: float = 3.0
+## When a slide on level/uphill ground drops below this speed it ends into a crouch.
+@export var crouch_speed_threshold: float = 4.0
 @export var acceleration: float = 40.0
 @export var jump_speed: float = 10.0
 @export var jump_height: float = 1.2
@@ -404,7 +406,11 @@ func update(delta: float) -> void:
 		player.coyote_timer = maxf(player.coyote_timer, delta)
 
 	var released: bool = not held
-	var too_slow: bool = current_speed < end_speed
+	# Going downhill the slide keeps feeding itself, so only the low end_speed applies there.
+	var slow_limit: float = end_speed
+	if get_downhill_factor() <= 0.01:
+		slow_limit = maxf(end_speed, crouch_speed_threshold)
+	var too_slow: bool = current_speed < slow_limit
 	var blocked: bool = (
 		(elapsed > 0.1 and player.get_planar_speed() < MIN_SPEED)
 		or is_climbing_steep_slope()

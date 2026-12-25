@@ -36,6 +36,12 @@ var speed_lines_intensity: float = 0.0
 @export var stamina_bar_margin_bottom: float = 48.0
 @export var stamina_bar_hide_when_full: bool = false
 
+@export_group("Wall Fatigue Bar")
+## Optional: assign a FatigueBar node to place it yourself. If empty, one is created under the stamina bar.
+@export var fatigue_bar: FatigueBar
+@export var fatigue_bar_gap: float = 3.0
+@export var fatigue_bar_hide_when_empty: bool = true
+
 @export_group("Speed Display")
 ## Optional: assign a Label to place it yourself. If empty, one is created below the stamina bar.
 @export var speed_label: Label
@@ -185,6 +191,17 @@ func _setup_stamina_bar() -> void:
 	stamina_bar.set_chunks(player.max_stamina)
 	player.stamina_denied.connect(stamina_bar.flash)
 
+	if fatigue_bar == null:
+		fatigue_bar = FatigueBar.new()
+		stamina_bar.get_parent().add_child(fatigue_bar)
+		fatigue_bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+		var fatigue_size: Vector2 = fatigue_bar.custom_minimum_size
+		fatigue_bar.offset_left = -fatigue_size.x * 0.5
+		fatigue_bar.offset_right = fatigue_size.x * 0.5
+		fatigue_bar.offset_top = -stamina_bar_margin_bottom + fatigue_bar_gap
+		fatigue_bar.offset_bottom = fatigue_bar.offset_top + fatigue_size.y
+	fatigue_bar.midpoint = player.WALL_FATIGUE_MIDPOINT
+
 
 func _setup_speed_display() -> void:
 	if speed_label == null:
@@ -210,6 +227,11 @@ func _update_stamina_bar() -> void:
 		return
 
 	stamina_bar.set_value(player.stamina)
+
+	if fatigue_bar != null:
+		fatigue_bar.set_value(player.wall_fatigue)
+		if fatigue_bar_hide_when_empty:
+			fatigue_bar.visible = player.wall_fatigue > 0.001
 
 	if stamina_bar_hide_when_full:
 		stamina_bar.visible = player.stamina < float(player.max_stamina) - 0.001
