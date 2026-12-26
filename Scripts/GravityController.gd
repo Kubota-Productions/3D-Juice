@@ -10,31 +10,30 @@ enum GravityState {
 
 var spring_arm: SpringArm3D
 var ground_ray_origin: Marker3D
-@export var gravity_strength := 20
+var gravity_strength := 20
 
-@export var shift_momentum_acceleration: float = 40.0  
-@export var levitate_deceleration: float = 15.0  
+var shift_momentum_acceleration: float = 40.0
+var levitate_deceleration: float = 15.0
 var levitate_start_velocity: Vector3 = Vector3.ZERO
-@export var shift_start_speed := 8.0
-@export var shift_acceleration := 15.0
-@export var max_shift_speed := 35.0
-@export var max_shift_power: float = 100.0
-@export var shift_drain_rate: float = 40.0   
-@export var levitate_drain_rate: float = 25.0
-@export var shift_regen_rate: float = 25.0  
-@export var wall_drain_rate: float = 15.0
-@export var power_sprint_drain_rate: float = 30.0
+var shift_start_speed := 8.0
+var shift_acceleration := 15.0
+var max_shift_speed := 35.0
+var max_shift_power: float = 100.0
+var shift_drain_rate: float = 40.0
+var levitate_drain_rate: float = 25.0
+var shift_regen_rate: float = 25.0
+var wall_drain_rate: float = 15.0
+var power_sprint_drain_rate: float = 30.0
 var shift_power: float = 100.0
-@export var shift_regen_delay_after_empty: float = 3.0
+var shift_regen_delay_after_empty: float = 3.0
 var regen_delay_timer: float = 0.0
 
 var reserved_power: float = 0.0
 
-@export_group("Wall Walking")
-@export var wall_follow_ray_length: float = 3.0
-@export var wall_follow_smoothing_time: float = 0.15
-@export var wall_follow_lose_surface_time: float = 0.15
-@export var wall_attach_clearance: float = 0.05  
+var wall_follow_ray_length: float = 3.0
+var wall_follow_smoothing_time: float = 0.15
+var wall_follow_lose_surface_time: float = 0.15
+var wall_attach_clearance: float = 0.05
 
 var wall_lose_surface_timer: float = 0.0
 signal shift_power_changed(current: float, max: float)
@@ -45,9 +44,9 @@ var shift_speed := 0.0
 var player : Player
 var camera: Camera3D
 
-@export var floor_normal_buffer_deg: float = 5.0
+var floor_normal_buffer_deg: float = 5.0
 
-@export var min_transition_interval: float = 0.12
+var min_transition_interval: float = 0.12
 var last_transition_time: float = 0.0
 var last_levitate_time: float = 0.0
 var last_shift_time: float = 0.0

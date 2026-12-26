@@ -3,25 +3,24 @@ extends PlayerMovementModule
 
 enum LedgeState { NONE, HANGING, CLIMBING }
 
-@export_group("Ledge Grab")
-@export var reach: float = 0.7
-@export var wall_check_height: float = 0.9
-@export var min_height: float = 1.0
-@export var max_height: float = 1.8
-@export var top_probe_depth: float = 0.15
-@export var max_rise_speed: float = 3.0
-@export var hang_drop: float = 1.5
-@export var wall_gap: float = 0.05
-@export var stand_inset: float = 0.15
-@export var snap_time: float = 0.08
-@export var min_hang_time: float = 0.15
-@export var climb_time: float = 0.6
-@export_range(0.05, 0.95) var climb_vertical_fraction: float = 0.65
-@export var regrab_delay: float = 0.4
-@export var drop_push: float = 1.5
-@export_range(0.0, 1.0) var support_footprint: float = 0.9
-@export var support_tolerance: float = 0.2
-@export var path_check_step: float = 0.3
+var reach: float = 0.7
+var wall_check_height: float = 0.9
+var min_height: float = 1.0
+var max_height: float = 1.8
+var top_probe_depth: float = 0.15
+var max_rise_speed: float = 3.0
+var hang_drop: float = 1.5
+var wall_gap: float = 0.05
+var stand_inset: float = 0.15
+var snap_time: float = 0.08
+var min_hang_time: float = 0.15
+var climb_time: float = 0.6
+var climb_vertical_fraction: float = 0.65
+var regrab_delay: float = 0.4
+var drop_push: float = 1.5
+var support_footprint: float = 0.9
+var support_tolerance: float = 0.2
+var path_check_step: float = 0.3
 
 const MIN_TOP_NORMAL := 0.7
 const STAND_LIFT := 0.03

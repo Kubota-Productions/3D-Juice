@@ -19,65 +19,58 @@ extends PlayerMovementModule
 ## The camera is carried round with the character while orbiting (see camera_follow
 ## and take_orbit_delta(), which camera_spring_arm.gd calls every frame).
 
-@export_group("Grab")
 @export var pole_group: StringName = &"pole"
 ## How close the capsule can be to the pole surface (metres) and still grab it.
-@export var grab_distance: float = 0.35
+var grab_distance: float = 0.35
 ## Walking into a pole on the ground grabs it. Turn off to only grab in midair.
-@export var grab_from_ground: bool = true
+var grab_from_ground: bool = true
 ## How directly the move input must point at the pole to count as "going for it".
-@export_range(0.0, 1.0) var grab_input_dot: float = 0.5
+var grab_input_dot: float = 0.5
 ## Midair, drifting toward a pole at this planar speed also grabs it (no input needed).
-@export var grab_min_approach_speed: float = 2.0
-@export var regrab_delay: float = 0.3
+var grab_min_approach_speed: float = 2.0
+var regrab_delay: float = 0.3
 
-@export_group("Climbing")
-@export var climb_speed: float = 2.5
-@export var descend_speed: float = 4.0
+var climb_speed: float = 10.0
+var descend_speed: float = 4.0
 ## Constant slide speed with no input. 0 = hold position.
-@export var idle_slide_speed: float = 0.0
-@export var vertical_acceleration: float = 40.0
+var idle_slide_speed: float = 0.0
+var vertical_acceleration: float = 40.0
 ## Body-centre distance kept from the top / bottom end of the pole.
-@export var top_margin: float = 0.25
-@export var bottom_margin: float = 0.3
+var top_margin: float = 0.25
+var bottom_margin: float = 0.3
 
-@export_group("Orbit")
-@export var orbit_speed: float = 2.0
-@export var acceleration: float = 50.0
+var orbit_speed: float = 1.0
+var acceleration: float = 50.0
 ## false: left / right always spins the same way round the pole (character's own
 ## right-hand side), so you can keep circling indefinitely.
 ## true: left / right follows the screen instead, scaled by how side-on the
 ## pole is to the camera. You stop at the left / right edge of the pole as seen
 ## by the camera and have to swing the camera to carry on.
-@export var camera_relative_orbit: bool = false
+var camera_relative_orbit: bool = false
 
-@export_group("Top Climb")
 ## Climbing up to the top of the pole plays a climb-over and puts the character on top.
-@export var climb_onto_top: bool = true
+var climb_onto_top: bool = true
 ## Match this to the length of your PoleClimbTop animation.
-@export var top_climb_time: float = 0.9
-@export_range(0.05, 0.95) var top_climb_vertical_fraction: float = 0.65
+var top_climb_time: float = 0.9
+var top_climb_vertical_fraction: float = 0.65
 ## How far up the input has to be pushed, once at the top, to start the climb-over.
-@export_range(0.0, 1.0) var top_climb_input_threshold: float = 0.5
+var top_climb_input_threshold: float = 0.5
 ## How close to the top (metres) counts as "at the top".
-@export var top_trigger_tolerance: float = 0.05
-@export var top_path_check_step: float = 0.3
+var top_trigger_tolerance: float = 0.05
+var top_path_check_step: float = 0.3
 
-@export_group("Camera")
 ## How much of the character's orbit the camera copies. 1 = the camera stays
 ## locked behind the character as they circle the pole, 0 = camera doesn't follow.
-@export_range(0.0, 1.0) var camera_follow: float = 1.0
+var camera_follow: float = 1.0
 
-@export_group("Placement")
-@export var hold_gap: float = 0.03
-@export var attach_gain: float = 12.0
-@export var attach_max_speed: float = 8.0
+var hold_gap: float = 0.03
+var attach_gain: float = 12.0
+var attach_max_speed: float = 8.0
 ## If the capsule gets pushed this far past its hold distance, the grip is lost.
-@export var break_distance: float = 1.0
-@export var face_turn_speed: float = 16.0
+var break_distance: float = 1.0
+var face_turn_speed: float = 16.0
 
-@export_group("Let Go")
-@export var drop_push: float = 1.5
+var drop_push: float = 1.5
 
 ## camera_relative_orbit: alignment with the camera at which orbit reaches full speed.
 const CAMERA_ORBIT_FULL_ALIGNMENT := 0.5

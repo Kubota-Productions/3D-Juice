@@ -1,23 +1,20 @@
 class_name PlayerHover
 extends PlayerMovementModule
 
-@export_group("Hover")
-@export var fall_speed: float = 1.5
-@export var vertical_acceleration: float = 30.0
-@export var start_max_rise_speed: float = 0.5
+var fall_speed: float = 1.5
+var vertical_acceleration: float = 20.0
+var start_max_rise_speed: float = 0.5
 
-@export_group("Slowdown")
-@export var drift_speed: float = 1.0
-@export var slowdown_time: float = 0.9
-@export var extra_slowdown_per_use: float = 0.6
-@export var max_slowdown_multiplier: float = 3.0
-@export var acceleration: float = 50.0
+var drift_speed: float = 4.0
+var slowdown_time: float = 2.0
+var extra_slowdown_per_use: float = 0.6
+var max_slowdown_multiplier: float = 3.0
+var acceleration: float = 100.0
 
-@export_group("Control")
-@export var control_full_speed: float = 8.0
-@export_range(0.0, 1.0) var min_air_control: float = 0.08
-@export_range(0.0, 1.0) var min_rotation_multiplier: float = 0.15
-@export var control_curve_power: float = 1.0
+var control_full_speed: float = 8.0
+var min_air_control: float = 0.08
+var min_rotation_multiplier: float = 0.15
+var control_curve_power: float = 1.0
 
 const HEADING_MIN_SPEED := 0.1
 

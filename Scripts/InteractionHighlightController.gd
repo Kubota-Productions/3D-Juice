@@ -4,12 +4,10 @@ class_name InteractionHighlightController
 var player: CharacterBody3D
 var camera: Camera3D
 
-@export_group("Targeting")
-@export var reach: float = 6.0
-@export var target_group: String = "interactable"
+var reach: float = 100.0
+var target_group: String = "interactable"
 
-@export_group("Highlight")
-@export var fade_time: float = 0.15
+var fade_time: float = 0.15
 
 class HighlightState:
 	var materials: Array[ShaderMaterial] = []

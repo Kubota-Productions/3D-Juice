@@ -4,13 +4,13 @@ extends Control
 ## A small white bar split into separate chunks. Each chunk fills up on its own,
 ## so partly recovered stamina shows as a partly filled chunk.
 
-@export var chunks: int = 4
-@export var chunk_size: Vector2 = Vector2(18.0, 5.0)
-@export var gap: float = 3.0
-@export var fill_color: Color = Color.WHITE
-@export var back_color: Color = Color(1.0, 1.0, 1.0, 0.18)
-@export var flash_color: Color = Color(1.0, 0.25, 0.25)
-@export var flash_time: float = 0.25
+var chunks: int = 4
+var chunk_size: Vector2 = Vector2(18.0, 5.0)
+var gap: float = 3.0
+var fill_color: Color = Color.WHITE
+var back_color: Color = Color(1.0, 1.0, 1.0, 0.18)
+var flash_color: Color = Color(1.0, 0.25, 0.25)
+var flash_time: float = 0.25
 
 var value: float = 4.0
 var _flash_left: float = 0.0

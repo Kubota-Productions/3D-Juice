@@ -1,21 +1,20 @@
 class_name PlayerDive
 extends PlayerMovementModule
 
-@export_group("Dive")
-@export var forward_boost: float = 7.0
-@export var min_speed: float = 11.0
-@export var max_speed: float = 14.0
-@export var launch_up_speed: float = 4.0
-@export var gravity: float = 30.0
-@export var max_fall_speed: float = 22.0
-@export var acceleration: float = 60.0
-@export var slide_duration: float = 1.1
-@export var cooldown: float = 3.0
-@export var wall_climb_height: float = 1.2
-@export var wall_climb_time: float = 0.35
-@export_range(0.0, 1.0) var wall_climb_min_approach: float = 0.5
-@export var wall_climb_momentum_transfer: float = 0.5
-@export var wall_climb_max_speed: float = 12.0
+var forward_boost: float = 4.0
+var min_speed: float = 11.0
+var max_speed: float = 20.0
+var launch_up_speed: float = 1.0
+var gravity: float = 35.0
+var max_fall_speed: float = 22.0
+var acceleration: float = 60.0
+var slide_duration: float = 1.1
+var cooldown: float = 3.0
+var wall_climb_height: float = 4.0
+var wall_climb_time: float = 2.0
+var wall_climb_min_approach: float = 0.5
+var wall_climb_momentum_transfer: float = 0.5
+var wall_climb_max_speed: float = 12.0
 
 const WALL_CLIMB_ACCELERATION := 200.0
 

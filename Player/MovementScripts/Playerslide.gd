@@ -1,59 +1,63 @@
 class_name PlayerSlide
 extends PlayerMovementModule
 
-@export_group("Slide")
 ## Minimum speed a slide starts at. Entering below this gives you a small boost.
-@export var speed: float = 7.5
+var speed: float = 20.0
 ## The slide finishes when its speed drops below this.
-@export var end_speed: float = 3.0
+var end_speed: float = 3.0
 ## When a slide on level/uphill ground drops below this speed it ends into a crouch.
-@export var crouch_speed_threshold: float = 4.0
-@export var acceleration: float = 40.0
-@export var jump_speed: float = 10.0
-@export var jump_height: float = 1.2
-@export var jump_rise_time: float = 0.45
-@export var jump_fall_time: float = 0.44
-@export var jump_air_control: float = 0.1
-@export var max_speed: float = 14.0
-@export var slope_acceleration: float = 14.0
-@export var slope_min_angle_deg: float = 8.0
-@export var slope_full_angle_deg: float = 35.0
-@export_range(0.0, 89.0) var floor_max_angle_deg: float = 75.0
-@export var floor_snap_length: float = 0.5
-@export var air_grace: float = 0.3
-@export var from_steep_slopes: bool = true
+var crouch_speed_threshold: float = 4.0
+var acceleration: float = 40.0
+var jump_speed: float = 10.0
+var jump_height: float = 4.3
+var jump_rise_time: float = 0.45
+var jump_fall_time: float = 0.44
+var jump_air_control: float = 0.1
+var max_speed: float = 35.0
+var slope_acceleration: float = 14.0
+var slope_min_angle_deg: float = 8.0
+var slope_full_angle_deg: float = 35.0
+var floor_max_angle_deg: float = 75.0
+var floor_snap_length: float = 0.5
+var air_grace: float = 0.3
+var from_steep_slopes: bool = true
 
-@export_group("Entry")
 ## Planar speed needed to start a slide on the flat while holding Slide.
-@export var min_enter_speed: float = 4.0
+var min_enter_speed: float = 4.0
 ## On a slope you can start sliding at any speed, as long as you are heading
 ## downhill. 1 = straight downhill only, 0 = any direction along the slope.
-@export_range(0.0, 1.0) var slope_entry_alignment: float = 0.3
+var slope_entry_alignment: float = 0.3
 
-@export_group("Friction")
 ## Seconds of near-frictionless sliding. The clock only runs while you are NOT
 ## going downhill, so slopes keep the slide in its free phase.
-@export var free_time: float = 0.5
+var free_time: float = 0.5
 ## Speed decay per second during the free phase (exponential).
-@export var free_friction: float = 0.2
+var free_friction: float = 0.2
 ## Speed decay per second after the free phase.
-@export var late_friction: float = 2.0
+var late_friction: float = 2.0
 
-@export_group("Re-slide Fatigue")
+## Going downhill removes friction entirely once (steepness x alignment) reaches this value.
+## Lower = even gentle slopes keep your speed; it fades in smoothly below it.
+var downhill_free_threshold: float = 0.2
+
+## How fast (rad/s) the slide direction can curve toward your move input. 0 = locked straight.
+var steer_rate: float = 1.2
+
 ## Seconds of "slide time" added each time a slide ends. Sliding again soon after
 ## starts with the friction clock already running, so spamming Slide can't
 ## keep your speed up.
-@export var reslide_penalty: float = 0.25
+var reslide_penalty: float = 0.25
 ## Seconds of slide time shed per second spent out of a slide.
-@export var heat_cooldown_rate: float = 0.5
+var heat_cooldown_rate: float = 0.5
 ## The start boost (up to `speed`) only applies when the slide time is at or below this.
-@export var boost_heat_limit: float = 0.1
+var boost_heat_limit: float = 0.1
 ## The slide-jump speed floor (`jump_speed`) only applies at or below this.
-@export var jump_floor_heat_limit: float = 0.6
+var jump_floor_heat_limit: float = 0.6
 
 const JUMP_GRACE := 0.15
 const MIN_SPEED := 1.0
 const MIN_HEADING_SPEED := 0.5
+const UPHILL_ALIGNMENT := -0.1
 const STEEP_UPHILL_LIMIT := -0.2
 const STEEP_SLOPE_PUSH_THRESHOLD := 0.3
 const STEEP_SLOPE_CLEARANCE := 0.25
@@ -70,6 +74,8 @@ var current_speed: float = 0.0
 var elapsed: float = 0.0
 var air_time: float = 0.0
 var last_downhill: float = 0.0
+## How aligned the slide is with the downhill direction (-1 = straight uphill). 0 on the flat.
+var last_alignment: float = 0.0
 ## Slide time carried between slides (see Re-slide Fatigue).
 var heat: float = 0.0
 
@@ -151,7 +157,10 @@ func _evaluate_entry() -> Dictionary:
 	if not fast_enough and not heading_downhill:
 		return {}
 
-	return {"direction": heading, "speed": entry_speed}
+	# Sliding into a slope (heading uphill) never earns the start boost.
+	var uphill: bool = on_slope and heading.dot(downhill) < UPHILL_ALIGNMENT
+
+	return {"direction": heading, "speed": entry_speed, "uphill": uphill}
 
 
 func can_start() -> bool:
@@ -163,7 +172,7 @@ func start() -> void:
 	if entry.is_empty():
 		return
 
-	begin(entry["direction"], entry["speed"], _boost_ready())
+	begin(entry["direction"], entry["speed"], _boost_ready() and not entry["uphill"])
 
 
 func _boost_ready() -> bool:
@@ -187,6 +196,7 @@ func begin(new_direction: Vector3, entry_speed: float = 0.0, allow_boost: bool =
 	elapsed = 0.0
 	air_time = 0.0
 	last_downhill = 0.0
+	last_alignment = 0.0
 	jump_grace_timer = 0.0
 	player.landing_brake_timer = 0.0
 	player.refresh_collision()
@@ -383,7 +393,7 @@ func update(delta: float) -> void:
 		if held and on_floor and _can_slide_now():
 			var entry: Dictionary = _evaluate_entry()
 			if not entry.is_empty():
-				begin(entry["direction"], entry["speed"], _boost_ready())
+				begin(entry["direction"], entry["speed"], _boost_ready() and not entry["uphill"])
 
 		if not is_active:
 			if on_floor:
@@ -434,26 +444,57 @@ func update(delta: float) -> void:
 
 	if on_floor:
 		last_downhill = downhill
+		last_alignment = get_slope_alignment()
 	else:
 		downhill = last_downhill
+
+	_steer(delta)
+
+	# 0 = no help from the slope, 1 = clearly going downhill.
+	var slope_support: float = clampf(downhill / downhill_free_threshold, 0.0, 1.0)
 
 	if downhill > 0.0:
 		# Gravity feeds the slide on the way down.
 		current_speed = minf(
-			current_speed + slope_acceleration * downhill * delta,
+			current_speed + slope_acceleration * downhill * player.get_speed_gain_scale(current_speed) * delta,
 			maxf(max_speed, current_speed)
 		)
-	else:
-		# The free-friction window only runs while you are not descending.
-		timer += delta
+
+	if slope_support < 1.0:
+		# The friction clock only runs while the slope is not carrying you.
+		timer += delta * (1.0 - slope_support)
 
 	heat = timer
 
+	# Going downhill removes friction completely, so the same slope always speeds you up
+	# no matter how long you have been sliding.
 	var friction: float = late_friction if timer >= free_time else free_friction
-	current_speed *= exp(-friction * (1.0 - downhill) * delta)
+	current_speed *= exp(-friction * (1.0 - slope_support) * delta)
 
 	if not player.can_stand_up():
 		current_speed = maxf(current_speed, end_speed)
+
+
+func _steer(delta: float) -> void:
+	if steer_rate <= 0.0 or not player.is_on_floor():
+		return
+
+	var input_direction: Vector3 = player.get_input_direction()
+	if input_direction.length_squared() < 0.01:
+		return
+
+	input_direction = input_direction.slide(player.up_direction).normalized()
+	var flat_direction: Vector3 = direction.slide(player.up_direction).normalized()
+	# Steer toward the input, but never do a U-turn.
+	if flat_direction.dot(input_direction) < -0.2:
+		return
+
+	var angle: float = flat_direction.angle_to(input_direction)
+	if angle < 0.0001:
+		return
+
+	var side: float = signf(flat_direction.cross(input_direction).dot(player.up_direction))
+	direction = flat_direction.rotated(player.up_direction, side * minf(angle, steer_rate * delta))
 
 
 func get_speed() -> float:
@@ -461,7 +502,9 @@ func get_speed() -> float:
 
 
 func get_jump_launch() -> Vector3:
-	var floor_speed: float = jump_speed if heat <= jump_floor_heat_limit else 0.0
+	var floor_speed: float = 0.0
+	if heat <= jump_floor_heat_limit and last_alignment >= UPHILL_ALIGNMENT:
+		floor_speed = jump_speed
 	return direction * maxf(floor_speed, current_speed)
 
 
@@ -470,6 +513,24 @@ func get_target_motion() -> Dictionary:
 		"target_velocity": direction * current_speed,
 		"target_forward": direction
 	}
+
+
+## Alignment (-1..1) between the slide direction and the downhill direction of the
+## floor, 0 on the flat or in the air.
+func get_slope_alignment() -> float:
+	if not player.is_on_floor():
+		return last_alignment
+
+	var floor_normal: Vector3 = player.get_floor_normal()
+	var angle: float = acos(clampf(floor_normal.dot(player.up_direction), -1.0, 1.0))
+	if angle < deg_to_rad(slope_min_angle_deg):
+		return 0.0
+
+	var downhill: Vector3 = floor_normal.slide(player.up_direction)
+	if downhill.length_squared() < 0.0001:
+		return 0.0
+
+	return direction.dot(downhill.normalized())
 
 
 func get_downhill_factor() -> float:

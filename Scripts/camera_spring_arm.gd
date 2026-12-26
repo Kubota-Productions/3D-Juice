@@ -1,9 +1,8 @@
 extends SpringArm3D
 
-@export_group("Input")
-@export var mouse_sensitivity: float = 0.005
-@export var min_pitch_deg: float = -80.0
-@export var max_pitch_deg: float = 60.0
+var mouse_sensitivity: float = 0.005
+var min_pitch_deg: float = -80.0
+var max_pitch_deg: float = 60.0
 
 var yaw_input: float = 0.0
 var pitch_input: float = 0.0
@@ -12,7 +11,6 @@ var look_forward: Vector3 = Vector3.FORWARD
 var pitch_angle: float = 0.0
 var last_up: Vector3 = Vector3.UP
 
-@export_group("References")
 @export var camera_3D: Node3D
 @export var aim_pivot: Node3D
 @export var mouse_aim: Node3D = null
@@ -20,121 +18,104 @@ var last_up: Vector3 = Vector3.UP
 var player: Player
 var gravity_controller: GravityController
 
-@export_group("Shifting Camera Focus")
-@export var focus_pivot_transition_time: float = 0.2
+var focus_pivot_transition_time: float = 0.2
 
 var focus_pivot_blend_weight: float = 0.0
 
-@export_group("Aiming")
-@export var aim_distance: float = 500.0
-@export var boresight_lag_time: float = 0.05
-@export var boresight_jitter_smoothing_time: float = 0.12
+var aim_distance: float = 500.0
+var boresight_lag_time: float = 0.05
+var boresight_jitter_smoothing_time: float = 0.12
 
 var frozen_direction: Vector3 = Vector3.FORWARD
 var is_mouse_aim_frozen: bool = false
 var smoothed_boresight_dir: Vector3 = Vector3.FORWARD
 var smoothed_boresight_dir_stage2: Vector3 = Vector3.FORWARD
 
-@export_group("Up Vector Smoothing")
-@export var up_smoothing_time: float = 0.6
+var up_smoothing_time: float = 0.6
 
 var smoothed_up: Vector3 = Vector3.UP
 
-@export_group("Root Offset")
-@export var pivot_position_smoothing_time: float = 0.03
-@export var walk_lag_distance: float = 0.0
-@export var walk_lag_smoothing_time: float = 0.2
+var pivot_position_smoothing_time: float = 0.03
+var walk_lag_distance: float = 0.0
+var walk_lag_smoothing_time: float = 0.2
 
 var smoothed_lag_offset: Vector3 = Vector3.ZERO
 var smoothed_pivot_position: Vector3 = Vector3.ZERO
 
-@export_group("Ground Confirmation")
-@export var ground_state_confirm_time: float = 0.06
+var ground_state_confirm_time: float = 0.5
 
 var grounded_confirm_timer: float = 0.0
 var airborne_confirm_timer: float = 0.0
 var confirmed_grounded: bool = true
 
-@export_group("Walk / Run Blend")
-@export var speed_blend_smoothing_time: float = 0.6
-@export var running_camera_pullback: float = 0.8
+var speed_blend_smoothing_time: float = 0.6
+var running_camera_pullback: float = 0.8
 
 var speed_blend_weight: float = 0.0
 
-@export_subgroup("Camera Profiles/Run (Grounded)")
-@export var grounded_spring_length: float = 1.2
-@export var grounded_shoulder_offset: Vector3 = Vector3(0.0, 0.0, 0.0)
-@export var grounded_fov: float = 75.0
+var grounded_spring_length: float = 1.2
+var grounded_shoulder_offset: Vector3 = Vector3(0.285, 0, 0.835)
+var grounded_fov: float = 75.0
 
-@export_subgroup("Camera Profiles/Wall")
-@export var wall_spring_length: float = 1.2
-@export var wall_shoulder_offset: Vector3 = Vector3(0.4, 0.0, 0.0)
-@export var wall_fov: float = 75.0
+var wall_spring_length: float = 1.2
+var wall_shoulder_offset: Vector3 = Vector3(0, 0, 0)
+var wall_fov: float = 75.0
 
-@export_subgroup("Camera Profiles/Shifting")
-@export var shifting_spring_length: float = 3.0
-@export var shifting_shoulder_offset: Vector3 = Vector3.ZERO
-@export var shifting_fov: float = 90.0
+var shifting_spring_length: float = 3.0
+var shifting_shoulder_offset: Vector3 = Vector3.ZERO
+var shifting_fov: float = 90.0
 
 var smoothed_shoulder_offset: Vector3 = Vector3.ZERO
 
-@export_subgroup("Pitch Pivot/Grounded")
-@export var grounded_look_down_height_range: float = 0.65
-@export var grounded_look_down_back_range: float = 0.45
-@export var grounded_look_up_height_range: float = 0.26
-@export var grounded_look_up_back_range: float = 0.2
-@export var grounded_pitch_run_multiplier: float = 1.3
+var grounded_look_down_height_range: float = 1.895
+var grounded_look_down_back_range: float = -2.175
+var grounded_look_up_height_range: float = 2.04
+var grounded_look_up_back_range: float = 0.33
+var grounded_pitch_run_multiplier: float = 1.3
 
-@export_subgroup("Pitch Pivot/Wall")
-@export var wall_look_down_height_range: float = 0.5
-@export var wall_look_down_back_range: float = 0.35
-@export var wall_look_up_height_range: float = 0.2
-@export var wall_look_up_back_range: float = 0.15
+var wall_look_down_height_range: float = 1.355
+var wall_look_down_back_range: float = -0.86
+var wall_look_up_height_range: float = 1.71
+var wall_look_up_back_range: float = -0.22
 
-@export_subgroup("Pitch Pivot/Shifting")
-@export var shifting_look_down_height_range: float = 0.0
-@export var shifting_look_down_back_range: float = 0.0
-@export var shifting_look_up_height_range: float = 0.0
-@export var shifting_look_up_back_range: float = 0.0
+var shifting_look_down_height_range: float = 0.0
+var shifting_look_down_back_range: float = 0.0
+var shifting_look_up_height_range: float = 0.0
+var shifting_look_up_back_range: float = 0.0
 
-@export_group("OTS Camera")
-@export var ots_transition_time: float = 0.25
+var ots_transition_time: float = 0.25
 
 var ots_blend_weight: float = 0.0
 
-@export_subgroup("Explore Mode")
-@export var ots_explore_spring_length: float = 1.0
-@export var ots_explore_shoulder_offset: Vector3 = Vector3(0.4, 0.1, 0.0)
-@export var ots_explore_fov: float = 65.0
-@export var ots_explore_mouse_sensitivity_multiplier: float = 0.5
+var ots_explore_spring_length: float = 1.0
+var ots_explore_shoulder_offset: Vector3 = Vector3(0.335, 0.065, 0)
+var ots_explore_fov: float = 35.0
+var ots_explore_mouse_sensitivity_multiplier: float = 0.5
 
-@export_subgroup("Explore Mode/Pitch Pivot")
-@export var ots_look_down_height_range: float = 0.5
-@export var ots_look_down_back_range: float = 0.35
-@export var ots_look_up_height_range: float = 0.2
-@export var ots_look_up_back_range: float = 0.15
+var ots_look_down_height_range: float = 0.79
+var ots_look_down_back_range: float = -0.94
+var ots_look_up_height_range: float = 0.97
+var ots_look_up_back_range: float = -0.41
 
 var ots_explore_blend_weight: float = 0.0
 
-@export_group("Combat Aim")
-@export var combat_zoom_fov: float = 40.0
-@export var combat_zoom_spring_length: float = 1.0
-@export var combat_zoom_transition_time: float = 0.15
+var combat_zoom_fov: float = 20.0
+var combat_zoom_spring_length: float = 2.0
+var combat_zoom_transition_time: float = 0.15
 
 var is_combat_aiming: bool = false
 
 var combat_zoom_blend_weight: float = 0.0
 
 var combat_assist_target: Node3D = null
-@export var combat_assist_max_angle_deg: float = 8.0
-@export var combat_assist_release_angle_deg: float = 10.0
-@export var combat_assist_max_speed_deg: float = 25.0
+var combat_assist_max_angle_deg: float = 8.0
+var combat_assist_release_angle_deg: float = 10.0
+var combat_assist_max_speed_deg: float = 25.0
 
 var assist_lock_target: Node3D = null
 
-@export_group("Panini Projection")
 @export var panini_rect: ColorRect
-@export var panini_grounded_amount: float = 0.5
+var panini_grounded_amount: float = 0.5
 
 var smoothed_panini_amount: float = 0.0
 

@@ -6,55 +6,46 @@ var camera: Camera3D
 var gravity_controller: GravityController
 signal platform_boost_finished(platform: Node3D)
 
-@export_group("Hold Position")
-@export var hold_offset: Vector3 = Vector3(0.6, 0.35, 1.4)
+var hold_offset: Vector3 = Vector3(0.6, 0.35, 1.4)
 
-@export_group("Targeting")
-@export var reach: float = 8.0
-@export var pickup_group: String = "telekinesis_target"
-@export var max_held_objects: int = 5
+var reach: float = 100.0
+var pickup_group: String = "tktarget"
+var max_held_objects: int = 20
 
-@export_group("Object Formation")
-@export var object_spacing: float = 0.8
-@export var formation_vertical_spacing: float = 0.35
-@export var formation_depth_spacing: float = 0.15
+var object_spacing: float = 0.1
+var formation_vertical_spacing: float = 0.1
+var formation_depth_spacing: float = 0.15
 
-@export_group("Hold")
-@export var pull_in_time: float = 0.4
-@export var pull_in_ease_power: float = 2.5
-@export var hold_smoothing_time: float = 0.08
-@export var max_hold_speed: float = 25.0
-@export var hold_break_distance: float = 3.0
-@export var pickup_snap_distance: float = 0.35
-@export var rotation_freeze_time: float = 0.4
-@export var hold_spin_speed_deg: float = 15.0
+var pull_in_time: float = 0.2
+var pull_in_ease_power: float = 2.5
+var hold_smoothing_time: float = 0.04
+var max_hold_speed: float = 40.0
+var hold_break_distance: float = 5.0
+var pickup_snap_distance: float = 1.0
+var rotation_freeze_time: float = 0.8
+var hold_spin_speed_deg: float = 50.0
 
-@export_group("Arc")
-@export var arc_height: float = 1.5
+var arc_height: float = 1.5
 
-@export_group("Idle Bob")
-@export var bob_fade_distance: float = 1.2
-@export var bob_amplitude: float = 0.08
-@export var bob_frequency: float = 0.7
+var bob_fade_distance: float = 1.2
+var bob_amplitude: float = 0.6
+var bob_frequency: float = 0.1
 var _bob_noise: FastNoiseLite = FastNoiseLite.new()
 
-@export_group("Launch")
-@export var launch_speed: float = 30.0
+var launch_speed: float = 30.0
 
-@export_group("Gravity Meter Cost")
-@export var gravity_meter_cost: float = 20.0
+var gravity_meter_cost: float = 0.0
 
-@export_group("Platforms")
-@export var platform_group: String = "tkplatform"
-@export var platform_reach: float = 20.0
-@export var platform_rise_speed: float = 3.0
-@export var platform_rise_ramp_time: float = 0.3
-@export var platform_max_rise: float = 8.0
-@export var platform_return_distance: float = 30.0
-@export var platform_return_speed: float = 2.0
-@export var platform_return_ramp_time: float = 0.4
-@export var debug_platforms: bool = false
-@export var platform_safe_margin: float = 0.02
+var platform_group: String = "tkplatform"
+var platform_reach: float = 100.0
+var platform_rise_speed: float = 15.0
+var platform_rise_ramp_time: float = 0.3
+var platform_max_rise: float = 20.0
+var platform_return_distance: float = 8.0
+var platform_return_speed: float = 8.0
+var platform_return_ramp_time: float = 0.4
+var debug_platforms: bool = false
+var platform_safe_margin: float = 0.1
 
 const MAX_PLATFORM_IGNORES := 8
 

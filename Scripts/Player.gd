@@ -89,7 +89,7 @@ func hard_stop() -> void:
 
 @export var rotation_pivot: Node3D
 
-@export var frame_anchor_height_offset: float = 0.3
+var frame_anchor_height_offset: float = 0.3
 
 var body_center_offset: Vector3 = Vector3.ZERO
 
@@ -115,7 +115,6 @@ func set_body_center(world_center: Vector3) -> void:
 	global_position = world_center - global_basis * body_center_offset
 
 
-@export_group("Movement Modules")
 @export var movement_modules: Array[PlayerMovementModule] = []
 
 var slide: PlayerSlide
@@ -233,87 +232,90 @@ func _setup_modules() -> void:
 
 	for module in live_modules:
 		module.setup(self)
-@export_group("Movement")
-@export var walk_speed: float = 2.5
-@export var run_speed: float = 5.0
-@export var move_acceleration: float = 35.0
-@export var move_deceleration: float = 90.0
-@export var rotation_speed: float = 8.0
-@export var landing_brake_acceleration: float = 60.0
-@export var landing_brake_time: float = 0.3
+var walk_speed: float = 5.0
+var run_speed: float = 9.0
+var move_acceleration: float = 35.0
+var move_deceleration: float = 200.0
+var rotation_speed: float = 8.0
+var landing_brake_acceleration: float = 60.0
+var landing_brake_time: float = 0.3
 
-@export_group("Running")
-## On: you run whenever you move. Off: you walk (nothing makes you run). Shift is used for wall climbing.
-@export var always_run: bool = true
+## On: you run whenever you move. Off: you walk and hold Shift to sprint.
+var always_run: bool = false
 
-@export_group("Overspeed")
+## Above this planar speed it gets harder to gain speed, and wall fatigue costs less stamina.
+var high_speed_threshold: float = 15.0
+## Speed gains (slope acceleration, wall run entry bonus) are multiplied by this at full effect.
+var high_speed_gain_multiplier: float = 0.35
+## Wall fatigue build and drain are multiplied by this at full effect.
+var high_speed_drain_multiplier: float = 0.5
+## Speed range over which the high-speed effects fade in above the threshold.
+var high_speed_blend: float = 2.0
+
 ## Ground deceleration (m/s per second) while above your walk/run speed. Low = momentum lingers.
-@export var overspeed_decay: float = 4.0
+var overspeed_decay: float = 10.0
 ## How fast (rad/s) your direction of travel can turn toward the input while above run speed.
-@export var overspeed_turn_rate: float = 4.0
-@export var max_landing_speed: float = 8.0
+var overspeed_turn_rate: float = 4.0
+var max_landing_speed: float = 20.0
 
 var landing_brake_timer: float = 0.0
-@export var run_ramp_time: float = 0.35
+var run_ramp_time: float = 0.35
 
-@export_group("Stamina")
 ## Number of stamina chunks.
-@export var max_stamina: int = 4
+var max_stamina: int = 4
 ## Chunks spent by each action.
-@export var air_jump_cost: float = 1.0
-@export var wall_kick_cost: float = 1.0
-@export var wall_slide_cost: float = 1.0
+var air_jump_cost: float = 0.5
+var wall_kick_cost: float = 1.0
+var wall_slide_cost: float = 0.5
 ## Switching onto a wall you run into while wall running.
-@export var wall_corner_cost: float = 2.0
+var wall_corner_cost: float = 0
 
-@export_group("Wall Fatigue")
 ## Fatigue (0..1) gained per second while wall running.
-@export var wall_fatigue_build: float = 0.25
+var wall_fatigue_build: float = 0.25
 ## Fatigue lost per second when not wall running.
-@export var wall_fatigue_decay: float = 0.35
+var wall_fatigue_decay: float = 0.35
 ## Stamina chunks lost per second at full fatigue (1.0) while wall running.
-@export var wall_fatigue_drain: float = 1.0
+var wall_fatigue_drain: float = 1.0
 ## Fatigue build speeds up by this much (as a multiplier, per second) for every second since last touching the ground.
-@export var wall_fatigue_airtime_ramp: float = 0.5
+var wall_fatigue_airtime_ramp: float = 0.5
 ## Cap on the airtime build multiplier.
-@export var wall_fatigue_max_multiplier: float = 4.0
+var wall_fatigue_max_multiplier: float = 4.0
 ## Fatigue above this stops wall running from building stamina and starts draining it.
 const WALL_FATIGUE_MIDPOINT: float = 0.5
-@export var high_jump_cost: float = 2.0
-@export var mantle_cost: float = 1.0
+var high_jump_cost: float = 2.0
+var mantle_cost: float = 1.0
 ## Normal jumps from the ground are free by default. Raise to make them cost stamina too.
-@export var ground_jump_cost: float = 0.0
+var ground_jump_cost: float = 0.0
 ## Chunks recovered per second while doing each of these.
-@export var slide_recovery: float = 1.0
-@export var wall_run_recovery: float = 1.0
+var slide_recovery: float = 10
+var wall_run_recovery: float = 4.0
 ## Walking (moving on the ground without running) also refills stamina.
-@export var walk_recovery: float = 0.5
+var walk_recovery: float = 1.5
 ## Running on the ground. 0 = running doesn't refill stamina.
-@export var run_recovery: float = 0.0
+var run_recovery: float = 0.0
 ## Standing still on the ground (barely moving) also refills stamina.
-@export var idle_recovery: float = 0.5
+var idle_recovery: float = 2
 ## Recovery while doing none of them. 0 = only sliding and wall running refill stamina.
-@export var passive_recovery: float = 0.0
+var passive_recovery: float = 0.0
 
 signal stamina_denied
 var stamina: float = 4.0
 var wall_fatigue: float = 0.0
+var debug_view: PlayerDebugView
 var time_since_grounded: float = 0.0
 
-@export_group("Crouch")
-@export var crouch_speed: float = 1.75
-@export var crouch_is_toggle: bool = false
-@export var crouch_jump_height: float = 4.0
-@export var crouch_jump_rise_time: float = 0.57
-@export var crouch_jump_fall_time: float = 0.5
-@export var crouch_jump_air_control: float = 0.45
+var crouch_speed: float = 1.0
+var crouch_is_toggle: bool = false
+var crouch_jump_height: float = 6.0
+var crouch_jump_rise_time: float = 0.57
+var crouch_jump_fall_time: float = 0.5
+var crouch_jump_air_control: float = 0.45
 
 const STAND_CHECK_LIFT := 0.04
 const CROUCH_JUMP_GRACE := 0.1
 const CROUCH_ACTION := &"Crouch"
 
 
-@export_group("Run Dust")
 @export var Particle_Controller: ParticleController
 
 var move_input: Vector2 = Vector2.ZERO
@@ -326,25 +328,23 @@ var run_blend: float = 0.0
 
 const RUN_THRESHOLD := 0.40
 
-@export_group("Lean")
-@export var lean_max_angle_deg: float = 20.0
-@export var lean_smoothing_speed: float = 6.0
-@export var lean_turn_rate_reference: float = 3.0
-@export var lean_high_speed_multiplier: float = 1.8
-@export var lean_speed_curve_power: float = 1.5
-@export var lean_top_speed: float = 9.0
-@export var wall_run_lean_angle_deg: float = 8.0
+var lean_max_angle_deg: float = 20.0
+var lean_smoothing_speed: float = 4.0
+var lean_turn_rate_reference: float = 3.0
+var lean_high_speed_multiplier: float = 1.8
+var lean_speed_curve_power: float = 0.5
+var lean_top_speed: float = 9.0
+var wall_run_lean_angle_deg: float = 40.0
 
-@export_group("Squash & Stretch")
-@export var squash_stretch_max_stretch: float = 0.12
-@export var squash_stretch_max_squash: float = 0.16
-@export var squash_stretch_speed_start: float = 4.0
-@export var squash_stretch_vertical_speed: float = 10.0
-@export var squash_stretch_slide_squash: float = 0.06
-@export var squash_landing_min_speed: float = 4.0
-@export var squash_landing_full_speed: float = 14.0
-@export var squash_stretch_stiffness: float = 250.0
-@export var squash_stretch_damping: float = 15.0
+var squash_stretch_max_stretch: float = 0.12
+var squash_stretch_max_squash: float = 1.0
+var squash_stretch_speed_start: float = 4.0
+var squash_stretch_vertical_speed: float = 10.0
+var squash_stretch_slide_squash: float = 0.06
+var squash_landing_min_speed: float = 4.0
+var squash_landing_full_speed: float = 14.0
+var squash_stretch_stiffness: float = 250.0
+var squash_stretch_damping: float = 15.0
 
 var model_yaw_basis: Basis = Basis.IDENTITY
 var model_base_scale: Vector3 = Vector3.ONE
@@ -354,16 +354,15 @@ var current_squash_stretch_velocity: float = 0.0
 var _last_air_fall_speed: float = 0.0
 
 
-@export_group("Jumping")
-@export var jump_height: float = 2.0
-@export var jump_rise_time: float = 0.4
-@export var jump_hang_time: float = 0.1
-@export var jump_fall_time: float = 0.35
-@export var max_fall_speed: float = 30.0
-@export var jump_air_control: float = 0.45
-@export var coyote_time: float = 0.15
-@export var jump_buffer: float = 0.15
-@export var max_jumps: int = 3
+var jump_height: float = 2.1
+var jump_rise_time: float = 0.4
+var jump_hang_time: float = 0.1
+var jump_fall_time: float = 0.3
+var max_fall_speed: float = 30.0
+var jump_air_control: float = 0.45
+var coyote_time: float = 0.15
+var jump_buffer: float = 0.15
+var max_jumps: int = 2
 
 enum JumpPhase { NONE, RISING, HANGING }
 
@@ -383,7 +382,6 @@ var jump_buffer_timer := 0.0
 var was_grounded_last_frame := true
 
 
-@export_group("OTS Explore Mode")
 var is_ots_mode: bool = false
 
 var turn_rate: float = 0.0
@@ -391,6 +389,11 @@ var prev_model_forward: Vector3 = Vector3.FORWARD
 
 
 func _ready() -> void:
+	if OS.is_debug_build():
+		debug_view = PlayerDebugView.new()
+		add_child(debug_view)
+		debug_view.setup(self)
+
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 	_setup_modules()
@@ -532,10 +535,18 @@ func _read_input(delta: float) -> void:
 		jump_buffer_timer = 0.0
 		return
 
-	# Shift no longer makes you run. You run whenever you move (unless crouching),
-	# or walk instead if always_run is turned off.
-	run_timer = 0.0
-	is_running = always_run and move_input.length_squared() > 0.0 and not is_crouching
+	if always_run:
+		run_timer = 0.0
+		is_running = move_input.length_squared() > 0.0 and not is_crouching
+	elif Input.is_action_pressed("Run") and move_input.length_squared() > 0.0 and not is_crouching:
+		# Hold Shift to sprint.
+		run_timer += delta
+
+		if run_timer >= RUN_THRESHOLD:
+			is_running = true
+	else:
+		run_timer = 0.0
+		is_running = false
 
 	if Input.is_action_just_pressed("Jump"):
 		jump_buffer_timer = jump_buffer
@@ -568,11 +579,20 @@ func _update_ground_state(delta: float) -> void:
 	if is_on_floor():
 		var planar_velocity: Vector3 = velocity.slide(up_direction)
 
-		if not was_grounded_last_frame:
+		# Landing straight into a slide: no squash, no landing brake.
+		var slide_takes_over: bool = (
+			not was_grounded_last_frame
+			and has_slide
+			and not slide.is_active
+			and crouch_slide_held()
+			and slide.can_start()
+		)
+
+		if not was_grounded_last_frame and not slide_takes_over:
 			_trigger_landing_squash(_last_air_fall_speed)
 		_last_air_fall_speed = 0.0
 
-		if not was_grounded_last_frame and not slide.is_active and planar_velocity.length() > max_landing_speed:
+		if not was_grounded_last_frame and not slide.is_active and not slide_takes_over and planar_velocity.length() > max_landing_speed:
 			landing_brake_timer = landing_brake_time
 
 		if slide.is_active:
@@ -1173,6 +1193,16 @@ func add_stamina(amount: float) -> void:
 	stamina = clampf(stamina + amount, 0.0, float(max_stamina))
 
 
+## 0 below the high-speed threshold, 1 well above it.
+func get_high_speed_amount(speed: float) -> float:
+	return clampf((speed - high_speed_threshold) / maxf(high_speed_blend, 0.001), 0.0, 1.0)
+
+
+## Multiplier for anything that adds speed: 1 normally, lower above the high-speed threshold.
+func get_speed_gain_scale(speed: float) -> float:
+	return lerpf(1.0, high_speed_gain_multiplier, get_high_speed_amount(speed))
+
+
 func _update_stamina(delta: float) -> void:
 	if is_on_floor():
 		time_since_grounded = 0.0
@@ -1185,13 +1215,14 @@ func _update_stamina(delta: float) -> void:
 		rate += slide_recovery
 	if wall.is_wall_running:
 		var build_multiplier: float = minf(1.0 + time_since_grounded * wall_fatigue_airtime_ramp, wall_fatigue_max_multiplier)
-		wall_fatigue = minf(wall_fatigue + wall_fatigue_build * build_multiplier * delta, 1.0)
+		var drain_scale: float = lerpf(1.0, high_speed_drain_multiplier, get_high_speed_amount(get_planar_speed()))
+		wall_fatigue = minf(wall_fatigue + wall_fatigue_build * build_multiplier * drain_scale * delta, 1.0)
 		if wall_fatigue <= WALL_FATIGUE_MIDPOINT:
 			# Recovery fades out as fatigue approaches the midpoint.
 			rate += wall_run_recovery * (1.0 - wall_fatigue / WALL_FATIGUE_MIDPOINT)
 		else:
 			var over: float = (wall_fatigue - WALL_FATIGUE_MIDPOINT) / (1.0 - WALL_FATIGUE_MIDPOINT)
-			rate -= wall_fatigue_drain * over
+			rate -= wall_fatigue_drain * over * drain_scale
 	else:
 		wall_fatigue = maxf(wall_fatigue - wall_fatigue_decay * delta, 0.0)
 

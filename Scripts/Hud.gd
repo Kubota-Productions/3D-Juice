@@ -8,52 +8,44 @@ extends Control
 @export var player: Player
 @export var speed_lines: ColorRect
 
-@export_group("Look At")
 @export var look_at_target: Node3D
 
-@export var flash_threshold: float = 0.3
-@export var flash_speed_min: float = 3.0
-@export var flash_speed_max: float = 8.0
-@export var flash_color: Color = Color(1.0, 0.2, 0.2)
+var flash_threshold: float = 0.3
+var flash_speed_min: float = 3.0
+var flash_speed_max: float = 8.0
+var flash_color: Color = Color(1.0, 0.2, 0.2)
 var flash_time: float = 0.0
 var base_bar_color: Color = Color.WHITE
 
-@export_group("Speed Lines")
-@export var speed_lines_start_ratio: float = 0.55
-@export var speed_lines_full_ratio: float = 0.9
-@export var speed_lines_smoothing_time: float = 0.25
-@export var speed_lines_shift_align_min: float = 0.2
-@export var speed_lines_shift_align_full: float = 0.7
+var speed_lines_start_ratio: float = 0.1
+var speed_lines_full_ratio: float = 0.9
+var speed_lines_smoothing_time: float = 0.25
+var speed_lines_shift_align_min: float = 0.2
+var speed_lines_shift_align_full: float = 0.7
 var speed_lines_intensity: float = 0.0
 
-@export_group("Wall Move Indicators")
 @export var wall_power_indicator1: Control
 @export var wall_power_indicator2: Control
 
-@export_group("Stamina Bar")
 ## Optional: assign a StaminaBar node to place it yourself. If empty, one is created at the bottom centre.
 @export var stamina_bar: StaminaBar
-@export var stamina_bar_margin_bottom: float = 48.0
-@export var stamina_bar_hide_when_full: bool = false
+var stamina_bar_margin_bottom: float = 500.0
+var stamina_bar_hide_when_full: bool = false
 
-@export_group("Wall Fatigue Bar")
 ## Optional: assign a FatigueBar node to place it yourself. If empty, one is created under the stamina bar.
 @export var fatigue_bar: FatigueBar
-@export var fatigue_bar_gap: float = 3.0
-@export var fatigue_bar_hide_when_empty: bool = true
+var fatigue_bar_gap: float = 3.0
+var fatigue_bar_hide_when_empty: bool = false
 
-@export_group("Speed Display")
 ## Optional: assign a Label to place it yourself. If empty, one is created below the stamina bar.
 @export var speed_label: Label
-@export var speed_label_margin: float = 4.0
-@export var speed_label_font_size: int = 18
+var speed_label_margin: float = 4.0
+var speed_label_font_size: int = 18
 
-@export_group("Tooltip")
 @export var tooltip_item: Control
 
-@export_group("Bottle Counter")
 @export var bottle_label: RichTextLabel
-@export_multiline var bottle_text_format: String = "Bottles Picked Up: %d\nBottles Left: %d"
+var bottle_text_format: String = "Bottles Picked Up: %d\nBottles Left: %d"
 var _bottles_total: int = 0
 var _bottles_picked_up: int = 0
 

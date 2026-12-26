@@ -5,25 +5,22 @@ var player: Player
 
 @export var particles: GPUParticles3D
 
-@export_group("Speed Response")
-@export var min_speed: float = 3.0
-@export var max_speed: float = 9.0
-@export var response_curve_power: float = 1.4
-@export var intensity_smoothing_time: float = 0.12
+var min_speed: float = 0.1
+var max_speed: float = 9.0
+var response_curve_power: float = 1.4
+var intensity_smoothing_time: float = 0.12
 
-@export_group("Scaling")
-@export var min_amount_ratio: float = 0.15
-@export var max_amount_ratio: float = 1.0
-@export var min_scale_multiplier: float = 0.6
-@export var max_scale_multiplier: float = 1.6
-@export var min_velocity_multiplier: float = 0.6
-@export var max_velocity_multiplier: float = 1.8
+var min_amount_ratio: float = 0.15
+var max_amount_ratio: float = 1.0
+var min_scale_multiplier: float = 0.0
+var max_scale_multiplier: float = 1.6
+var min_velocity_multiplier: float = 0.6
+var max_velocity_multiplier: float = 1.8
 
-@export_group("Velocity Response")
-@export var velocity_min_speed: float = 3.0
-@export var velocity_max_speed: float = 9.0
-@export var velocity_response_curve_power: float = 1.0
-@export var velocity_smoothing_time: float = 0.08
+var velocity_min_speed: float = 0.2
+var velocity_max_speed: float = 5.0
+var velocity_response_curve_power: float = 1.0
+var velocity_smoothing_time: float = 0.08
 
 var current_velocity_factor: float = 0.0
 var current_intensity: float = 0.0

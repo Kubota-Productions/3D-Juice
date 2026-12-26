@@ -10,68 +10,58 @@ var anim_playback: AnimationNodeStateMachinePlayback
 
 var mesh_instances: Array[MeshInstance3D] = []
 
-@export_group("Locomotion Blend")
-@export var speed_blend_smoothing_time: float = 0.06
+var speed_blend_smoothing_time: float = 0.06
 
 var smoothed_locomotion_speed: float = 0.0
 
-@export_group("Power Sprint Blend")
 ## Above run speed plus this margin the locomotion blend moves toward the PowerSprint animation.
-@export var power_sprint_speed_margin: float = 0.25
+var power_sprint_speed_margin: float = 0.25
 ## How much extra speed (m/s) it takes to fully reach the PowerSprint animation.
-@export var power_sprint_blend_range: float = 1.5
+var power_sprint_blend_range: float = 1.5
 ## Blend-space position of the PowerSprint point (matches the BlendSpace1D).
-@export var power_sprint_blend_position: float = 15.0
+var power_sprint_blend_position: float = 15.0
 
-@export_group("Wall Run Lean")
-@export var wall_run_lean_angle_deg: float = 8.0
-@export var wall_run_lean_smoothing_speed: float = 10.0
+var wall_run_lean_angle_deg: float = 8.0
+var wall_run_lean_smoothing_speed: float = 10.0
 
 var current_wall_run_lean: float = 0.0
 
-@export_group("Wall Run Animation")
 ## Speed along the wall at which the animation plays at its authored speed (scale 1.0).
-@export var wall_run_anim_reference_speed: float = 6.0
-@export var wall_run_speed_scale_min: float = 0.25
-@export var wall_run_speed_scale_max: float = 2.0
+var wall_run_anim_reference_speed: float = 6.0
+var wall_run_speed_scale_min: float = 0.25
+var wall_run_speed_scale_max: float = 2.0
 ## How quickly the playback speed follows the actual speed (higher = snappier).
-@export var wall_run_scale_smoothing_speed: float = 12.0
+var wall_run_scale_smoothing_speed: float = 12.0
 
 var _wall_run_scale: float = 1.0
 
 var _wall_run_time_scale_params: Dictionary = {}
 var _current_wall_run_state: String = ""
 
-@export_group("Landing Anticipation")
-@export var land_anim_duration: float = 0.25
-@export var landing_predict_ray_length: float = 50.0
-@export var ground_contact_offset: float = 0.0
+var land_anim_duration: float = 0.06
+var landing_predict_ray_length: float = 10.0
+var ground_contact_offset: float = -0.1
 
 var land_anim_active: bool = false
 var landing_timer: float = 0.0
 
-@export_group("Jump To Fall")
-@export var fall_anticipation_time: float = 0.1
+var fall_anticipation_time: float = 0.1
 
-@export_group("Slide Exit Blending")
-@export var slide_to_locomotion_blend_time: float = 0.25
-@export var slide_to_crouch_blend_time: float = 0.2
+var slide_to_locomotion_blend_time: float = 0.25
+var slide_to_crouch_blend_time: float = 0.2
 
-@export_group("Dive Blending")
-@export var into_dive_blend_time: float = 0.15
-@export var dive_to_slide_blend_time: float = 0.1
+var into_dive_blend_time: float = 0.15
+var dive_to_slide_blend_time: float = 0.1
 
-@export_group("Hover Blending")
-@export var hover_animation_name: String = "Hover"
-@export var into_hover_blend_time: float = 0.15
-@export var out_of_hover_blend_time: float = 0.2
+var hover_animation_name: String = "Hover"
+var into_hover_blend_time: float = 0.15
+var out_of_hover_blend_time: float = 0.2
 
-@export_group("Pole")
-@export var into_pole_blend_time: float = 0.15
-@export var out_of_pole_blend_time: float = 0.15
-@export_range(0.0, 1.0) var pole_idle_time_scale: float = 0.0
-@export var into_pole_top_blend_time: float = 0.1
-@export var out_of_pole_top_blend_time: float = 0.2
+var into_pole_blend_time: float = 0.15
+var out_of_pole_blend_time: float = 0.15
+var pole_idle_time_scale: float = 0.0
+var into_pole_top_blend_time: float = 0.1
+var out_of_pole_top_blend_time: float = 0.2
 
 enum AnimState {
 	IDLE,
@@ -673,6 +663,7 @@ func update(delta: float) -> void:
 		and not player.is_wall_running
 		and not player.is_wall_climbing
 		and not player.is_sliding
+		and not player.slide.buffered
 	):
 		if _predict_landing_within(land_anim_duration):
 

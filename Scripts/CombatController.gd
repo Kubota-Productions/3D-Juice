@@ -4,25 +4,20 @@ class_name CombatController
 var player: CharacterBody3D
 var camera: Camera3D
 
-@export_group("Targeting")
-@export var reach: float = 30.0
-@export var target_group: String = "npc_heads"
+var reach: float = 30.0
+var target_group: String = "npc_heads"
 
-@export_subgroup("Aim Assist")
-@export var aim_assist_angle_deg: float = 3.0
-@export var aim_assist_sticky_bonus_deg: float = 2.0
+var aim_assist_angle_deg: float = 3.0
+var aim_assist_sticky_bonus_deg: float = 2.0
 
-@export_group("Charge")
-@export var charge_time: float = 0.8
-@export var target_lose_grace_time: float = 0.15
+var charge_time: float = 1.0
+var target_lose_grace_time: float = 0.15
 
-@export_group("Gravity Meter Cost")
-@export var power_drain_rate: float = 30.0
+var power_drain_rate: float = 30.0
 var gravity_controller: GravityController
 
 var spring_arm: SpringArm3D
 
-@export_group("Effects")
 @export var explosion_effect: PackedScene = null
 
 var is_button_held: bool = false

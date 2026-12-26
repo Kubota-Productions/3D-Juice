@@ -14,48 +14,45 @@ extends PlayerMovementModule
 
 enum Phase { NONE, WINDUP, SLAMMING, RECOVERY }
 
-@export_group("Slam")
 ## Input action that starts the slam while airborne.
 @export var input_action: StringName = &"ToggleOTS"
 ## Hang time before the drop (seconds). 0 = drop immediately.
-@export var windup_time: float = 0.06
+var windup_time: float = 0.06
 ## Downward speed of the slam (units/sec).
-@export var slam_speed: float = 28.0
+var slam_speed: float = 40.0
 ## How hard vertical speed is pulled toward slam_speed (units/sec^2).
 ## Also brakes the player to a stop during the wind-up.
-@export var slam_acceleration: float = 160.0
+var slam_acceleration: float = 160.0
 ## How hard horizontal speed is killed while slamming (units/sec^2).
-@export var horizontal_deceleration: float = 60.0
+var horizontal_deceleration: float = 60.0
 ## Seconds the player is rooted after a slam that did NOT launch anything.
 ## 0 = no recovery.
-@export var landing_recovery_time: float = 0.12
+var landing_recovery_time: float = 0.12
 
-@export_group("Slam Strength")
 ## Strength comes from the drop: how far above the landing spot the slam
 ## started (the highest point reached during the slam). At or below
 ## min_drop the strength is 0 and a platform is left alone.
-@export var min_drop: float = 1.0
+var min_drop: float = 1.0
 ## Drop at which the slam reaches full strength (the max values below).
-@export var full_drop: float = 7.0
+var full_drop: float = 7.0
 ## Shapes how strength builds between min_drop and full_drop.
 ## 1 = linear. Above 1 = small drops stay weak for longer.
-@export var strength_curve_power: float = 1.0
+var strength_curve_power: float = 1.0
 
-@export_group("Platform Launch")
 ## Multiplier on TelekinesisController.platform_rise_speed for a slammed
 ## platform (2.0 = double speed).
-@export var platform_speed_multiplier: float = 2.0
+var platform_speed_multiplier: float = 2.0
 ## How far a full-strength slam raises the platform. The platform's own
 ## max height still caps it.
-@export var max_platform_rise: float = 6.0
+var max_platform_rise: float = 6.0
 ## Height a full-strength slam launches the player to once the platform
 ## has stopped. Same jump maths as the normal jump, so it's the real peak.
-@export var max_launch_height: float = 6.0
+var max_launch_height: float = 6.0
 ## Rise/fall time of a FULL-strength launch. Weaker launches scale these
 ## down so gravity stays the same (small hop, not a slow float).
-@export var launch_rise_time: float = 0.5
-@export var launch_fall_time: float = 0.45
-@export var launch_air_control: float = 0.45
+var launch_rise_time: float = 0.5
+var launch_fall_time: float = 0.45
+var launch_air_control: float = 0.45
 
 ## Launches below this height are skipped entirely.
 const MIN_LAUNCH_HEIGHT := 0.1

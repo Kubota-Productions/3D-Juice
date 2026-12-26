@@ -4,12 +4,12 @@ extends Control
 ## A thin continuous 0..1 bar with a tick at the midpoint.
 ## Below the midpoint wall running still builds stamina; above it, it drains stamina.
 
-@export var bar_size: Vector2 = Vector2(81.0, 4.0)
-@export var midpoint: float = 0.5
-@export var fill_color: Color = Color.WHITE
-@export var over_color: Color = Color(1.0, 0.55, 0.15)
-@export var back_color: Color = Color(1.0, 1.0, 1.0, 0.18)
-@export var tick_color: Color = Color(1.0, 1.0, 1.0, 0.9)
+var bar_size: Vector2 = Vector2(81.0, 4.0)
+var midpoint: float = 0.5
+var fill_color: Color = Color.WHITE
+var over_color: Color = Color(1.0, 0.55, 0.15)
+var back_color: Color = Color(1.0, 1.0, 1.0, 0.18)
+var tick_color: Color = Color(1.0, 1.0, 1.0, 0.9)
 
 var value: float = 0.0
 
